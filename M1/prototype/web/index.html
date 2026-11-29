@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#233d3a">
+  <title>FixMyRoom · CampusLiving Berlin</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <span class="brand"><i class="mark" aria-hidden="true"></i>FixMyRoom</span>
+    <span class="provider">CampusLiving Berlin</span>
+    <label class="identity">Demo user <select id="identity" aria-label="Demo user"></select></label>
+  </div></header>
+  <main class="wrap">
+    <div class="heading"><p class="eyebrow" id="role">Resident workspace</p><h1 id="title">Maintenance requests</h1></div>
+    <p id="error" role="alert" hidden></p>
+    <section id="summary" aria-label="Request counts"></section>
+    <div id="workspace" class="layout" hidden>
+      <section class="panel list-panel" aria-label="Ticket list">
+        <div class="list-top"><h2>Requests</h2><div id="filters" aria-label="Filter requests"></div></div>
+        <div id="list"></div>
+      </section>
+      <section class="panel detail" id="detail" aria-label="Selected request"></section>
+    </div>
+    <p id="notice" class="sr" role="status"></p>
+  </main>
+</body></html>
