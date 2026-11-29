@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#233d3a">
+  <title>FixMyRoom · CampusLiving Berlin</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <span class="brand"><i class="mark" aria-hidden="true"></i>FixMyRoom</span>
+    <span class="provider">CampusLiving Berlin</span>
+    <label class="identity">Demo user <select id="identity" aria-label="Demo user"></select></label>
+  </div></header>
+  <main class="wrap">
+    <div class="heading page-head">
+      <div><p class="eyebrow" id="role">Resident workspace</p><h1 id="title">Maintenance requests</h1></div>
+      <button type="button" class="action" id="report-open" hidden>Report a fault</button>
+    </div>
+    <p id="confirmation" role="status" hidden></p>
+    <p id="error" role="alert" hidden></p>
+    <section id="summary" aria-label="Request counts"></section>
+    <div id="workspace" class="layout" hidden>
+      <section class="panel list-panel" aria-label="Ticket list">
+        <div class="list-top"><h2>Requests</h2><div id="filters" aria-label="Filter requests"></div>
+          <input id="find-ref" type="search" aria-label="Find by ticket reference" placeholder="Find by reference, e.g. FMR-0101">
+        </div>
+        <div id="list"></div>
+      </section>
+      <section class="panel detail" id="detail" aria-label="Selected request"></section>
+    </div>
+    <p id="notice" class="sr" role="status"></p>
+    <dialog id="report-dialog" aria-labelledby="report-heading">
+      <form id="report-form">
+        <h2 id="report-heading">Report a fault</h2>
+        <label>Building<select name="building" required></select></label>
+        <fieldset><legend>Where is the fault?</legend>
+          <label><input type="radio" name="area" value="private" checked> Private room</label>
+          <label><input type="radio" name="area" value="shared"> Shared area</label>
+        </fieldset>
+        <label><span id="location-label">Room number</span>
+          <input name="location" maxlength="100" required autocomplete="off" list="known-locations">
+        </label>
+        <datalist id="known-locations"></datalist>
+        <section id="matches" aria-label="Open requests at this location" hidden>
+          <h3>Open requests here</h3><div id="match-list"></div>
+        </section>
+        <label>Fault description<textarea name="description" rows="3" maxlength="1500" required></textarea></label>
+        <p id="report-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="button" class="filter" id="report-cancel">Cancel</button>
+          <button type="submit" class="action">Submit report</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body></html>

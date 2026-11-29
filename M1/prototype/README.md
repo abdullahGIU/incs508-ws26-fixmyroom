@@ -1,0 +1,46 @@
+# Run FixMyRoom
+
+From the repository root, run the following commands with Node.js 22.13 or newer (tested with 25.7). The starter uses Node's built-in HTTP and SQLite modules. There are no packages to install.
+
+```powershell
+cd M1/prototype
+node server.mjs
+```
+
+Open **http://127.0.0.1:4173** in a browser. To stop the server, press **Ctrl+C**. Run the same command to start it again. If the port is in use, set `$env:PORT = '4174'` in PowerShell before starting the server and open the URL printed in the terminal.
+
+## Try the shared starter
+
+1. Start as **Mira Weber**. Select **Dripping kitchen tap** (FMR-0101), a shared request originally reported by **Leon Fischer**. Observe the visible request count.
+2. Click **Follow request** and then **Following**. The original reference appears in the list and the visible request count stays the same.
+3. Stop and restart the server, refresh the browser, and open **Following** as Mira again. The original ticket and the follow relationship persist.
+4. Switch the demo user to **Leon**. He sees his private desk-drawer request. Mira sees her private wardrobe request. Both residents see shared-area requests. **Ines Roth**, the head caretaker, sees all repairs. **Kai Adler**, the management user, receives aggregate counts only.
+
+The user picker simulates identities for a local classroom demonstration. The server listens on the loopback address. It uses fictional residents and buildings and does not implement production authentication.
+
+## Demonstrate F1 — Maintenance request reporting
+
+1. **R01:** As Mira, choose **Report a fault**, pick a building and **Private room**, then enter a room and fault description. Submit and record the reference from the **Received** confirmation. Repeat with a **Shared area** and a different fault. Both references appear once under **Reported by me**.
+2. **R02:** Stop Node with **Ctrl+C**, restart it using the same database, and reload the page. Choose Mira, type the saved reference into **Find by ticket reference**, and compare the location, description and submission time with the original ticket.
+3. **R03:** Switch to Leon. Under **Following**, verify the new shared ticket is absent and note the total count. Open **Report a fault**, choose the same building and **Shared area**, and select or type the same location. Under **Open requests here**, choose **Follow this request** on the matching reference. The original ticket now appears under **Following** and the total count stays the same.
+
+## Technology and storage
+
+- **Interface:** HTML, CSS, and browser JavaScript in `web/`. The request list and detail panel stack on small screens.
+- **Server:** `server.mjs` serves the interface and same-origin JSON API.
+- **Database:** `store.mjs` creates `data/fixmyroom.sqlite` on first launch and seeds fictional users and tickets. The SQLite file is local to the running server. Two tabs connected to the same server share records. Separate student checkouts start with separate databases. Git ignores the generated data directory. For an isolated demo, set `FIXMYROOM_DB` to a new database file path.
+- **Shared records:** `users` stores demo identities and roles, `tickets` stores the repair and timestamps, and `followers` links residents to existing ticket IDs. The displayed reference is derived from the ticket ID. Timestamps are persisted as UTC ISO strings.
+
+## Team integration
+
+The F1 branch adds resident reporting and reference lookup to the shared starter. F2 can fill assignment and scheduling fields, F3 can record progress, F4 can handle closure and rework, and F5 can build date-range reporting using the same ticket records.
+
+| API | Purpose |
+| --- | --- |
+| `GET /api/users` | List the fictional demo identities. |
+| `GET /api/workspace` | Return visible tickets for a resident or caretaker, or counts for management. |
+| `POST /api/tickets` | Submit a resident report with building, location, shared (boolean), description, and submission (a UUID reused when retrying). The server records the selected resident and UTC time, and returns the numeric ID and ticket status. |
+| `PUT /api/tickets/:id/follow` | Follow an open shared ticket using its numeric ID. Repeated calls keep one follow relationship. |
+| `DELETE /api/tickets/:id/follow` | Remove the selected resident's follow relationship. |
+
+The interface supplies the selected demo identity in the `X-Demo-User` header. Keep database reads and permission checks on the server, and use the existing ticket ID when adding a feature.
