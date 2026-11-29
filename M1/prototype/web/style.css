@@ -42,3 +42,23 @@ dt{font-size:12px;color:var(--muted)}dd{margin:1px 0 0;font-weight:600;font-size
 [hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:760px){.wrap{width:calc(100% - 32px)}.layout{grid-template-columns:1fr}.provider{display:none}.heading{padding:23px 0 16px}.stat{padding:11px;gap:7px}.bar{gap:10px;flex-wrap:wrap;padding:10px 0}.identity{flex-wrap:wrap}#summary{grid-template-columns:repeat(3,1fr)}.stat{display:grid}.brand{font-size:20px}}
 @media(max-width:440px){.bar{align-items:start}.identity{margin-left:0;width:100%}.detail,.list-top{padding:16px}.ticket{padding:13px 16px}.stat span{font-size:12px}}
+.page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.page-head .action,.form-actions .action{margin:0}
+#confirmation{background:#e0f1e6;color:#174534;border:1px solid #aac8ad;border-radius:6px;padding:10px 16px;margin-bottom:16px}
+#find-ref{width:100%;margin-top:14px}
+#find-ref,#report-form input:not([type=radio]),#report-form textarea,#report-form select{box-sizing:border-box;font:inherit;font-size:15px;padding:8px 10px;border:1px solid #889b90;border-radius:5px;background:white;color:var(--ink)}
+#report-dialog{width:min(520px,calc(100% - 24px));max-height:90dvh;overflow:auto;color:var(--ink);background:#fffefa;border:1px solid var(--line);border-radius:12px;padding:22px}
+#report-dialog::backdrop{background:rgb(14 35 31 / 50%)}
+#report-form{display:grid;gap:15px}
+#report-form>label{display:grid;gap:4px;font-weight:600}
+#report-form fieldset{margin:0;padding:0;border:0}
+#report-form legend{font-weight:600;margin-bottom:4px}
+#report-form fieldset label{display:inline-flex;align-items:center;gap:5px;margin-right:18px}
+#report-form textarea{resize:vertical}
+.form-actions{display:flex;justify-content:flex-end;gap:8px}
+#matches{padding:10px 12px;border-radius:6px;background:#edf2e9}
+#matches h3{font-size:14px}
+#match-list>div{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+#match-list button{background:white}
+#report-error{color:#83281d}
+.ticket strong,.description,.detail h2,dd,#match-list span{overflow-wrap:anywhere}

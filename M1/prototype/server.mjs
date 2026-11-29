@@ -1,13 +1,14 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { openStore, workspace, followTicket } from './store.mjs';
+import { openStore, workspace, followTicket, submitReport } from './store.mjs';
 
 const port = Number(process.env.PORT || 4173);
 const database = process.env.FIXMYROOM_DB || fileURLToPath(new URL('./data/fixmyroom.sqlite', import.meta.url));
 const db = openStore(database);
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
+  ['/report.js', ['report.js', 'text/javascript']],
   ['/style.css', ['style.css', 'text/css']]
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(new URL('./web/' + file, import.meta.url)) }]));
 
@@ -16,7 +17,26 @@ function json(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-const server = createServer((req, res) => {
+async function receiveReport(req, res, user) {
+  if (user.role !== 'Resident') return json(res, 403, { error: 'Only residents can report a fault.' });
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+    return json(res, 415, { error: 'Send the report as JSON.' });
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 16384) return json(res, 413, { error: 'Report is too large.' });
+    chunks.push(chunk);
+  }
+  let fields;
+  try { fields = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { return json(res, 400, { error: 'Invalid report data.' }); }
+  const { status, ...result } = submitReport(db, user, fields);
+  return json(res, status, result);
+}
+
+const server = createServer(async (req, res) => {
   try {
     const path = (req.url || '').split('?')[0];
     const asset = assets.get(path);
@@ -30,6 +50,7 @@ const server = createServer((req, res) => {
     const user = db.prepare('SELECT * FROM users WHERE id=?').get(req.headers['x-demo-user'] || '');
     if (!user) return json(res, 403, { error: 'Choose a demo user.' });
     if (path === '/api/workspace' && req.method === 'GET') return json(res, 200, workspace(db, user));
+    if (path === '/api/tickets' && req.method === 'POST') return await receiveReport(req, res, user);
     const match = path.match(/^\/api\/tickets\/(\d+)\/follow$/);
     if (match && ['PUT','DELETE'].includes(req.method)) {
       const status = followTicket(db,user,Number(match[1]),req.method === 'PUT');

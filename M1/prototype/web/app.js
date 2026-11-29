@@ -1,3 +1,5 @@
+import { bindReportDialog } from './report.js';
+
 const byId = id => document.getElementById(id);
 const identity = byId('identity');
 let data, selected, filter = 'All visible', version = 0;
@@ -24,8 +26,10 @@ function errorText(message) {
   byId('error').textContent = message;
   byId('error').hidden = !message;
 }
-async function api(path, method = 'GET') {
-  const response = await fetch('/api/' + path, { method, headers:{ 'X-Demo-User': identity.value } });
+async function api(path, method = 'GET', fields) {
+  const headers = { 'X-Demo-User': identity.value };
+  if (fields) headers['Content-Type'] = 'application/json';
+  const response = await fetch('/api/' + path, { method, headers, body: JSON.stringify(fields) });
   const result = await response.json();
   if (!response.ok) throw Error(result.error || 'Request failed.');
   return result;
@@ -50,6 +54,7 @@ function draw() {
   const closed = manager ? (counts.find(row => row.status === 'Closed')?.total || 0) : tickets.filter(t => t.status === 'Closed').length;
   byId('role').textContent = data.user.role + ' workspace';
   byId('title').textContent = manager ? 'Maintenance overview' : 'Maintenance requests';
+  byId('report-open').hidden = data.user.role !== 'Resident';
   byId('summary').replaceChildren(...[[total,'Total requests'],[total-closed,'Open'],[closed,'Closed']].map(([value,label]) => {
     const card = element('div', undefined, 'stat');
     card.append(element('strong',value),element('span',label));
@@ -64,6 +69,7 @@ function draw() {
     return node;
   }));
   const visible = tickets.filter(t => {
+    if (!reference(t).includes(byId('find-ref').value.trim().toUpperCase())) return false;
     if (filter === 'Reported by me') return t.reporter === data.user.id;
     if (filter === 'Following') return t.following;
     if (filter === 'Open') return t.status !== 'Closed';
@@ -116,8 +122,24 @@ function showDetail(t) {
 identity.addEventListener('change',() => {
   sessionStorage.setItem('fixmyroom.user',identity.value);
   filter='All visible'; selected=null;
+  byId('find-ref').value='';
+  byId('report-open').hidden=true;
+  byId('confirmation').hidden=true;
   byId('workspace').hidden=true; byId('summary').replaceChildren();
   refresh();
+});
+byId('find-ref').addEventListener('input', draw);
+bindReportDialog({
+  getWorkspace: () => data, api, reference,
+  async showResult(id, nextFilter, message) {
+    selected = id;
+    filter = nextFilter;
+    byId('find-ref').value = '';
+    const confirmation = byId('confirmation');
+    confirmation.textContent = message;
+    confirmation.hidden = false;
+    await refresh();
+  }
 });
 try {
   const users = await api('users');

@@ -18,6 +18,12 @@ Open **http://127.0.0.1:4173** in a browser. To stop the server, press **Ctrl+C*
 
 The user picker simulates identities for a local classroom demonstration. The server listens on the loopback address. It uses fictional residents and buildings and does not implement production authentication.
 
+## Demonstrate F1 — Maintenance request reporting
+
+1. **R01:** As Mira, choose **Report a fault**, pick a building and **Private room**, then enter a room and fault description. Submit and record the reference from the **Received** confirmation. Repeat with a **Shared area** and a different fault. Both references appear once under **Reported by me**.
+2. **R02:** Stop Node with **Ctrl+C**, restart it using the same database, and reload the page. Choose Mira, type the saved reference into **Find by ticket reference**, and compare the location, description and submission time with the original ticket.
+3. **R03:** Switch to Leon. Under **Following**, verify the new shared ticket is absent and note the total count. Open **Report a fault**, choose the same building and **Shared area**, and select or type the same location. Under **Open requests here**, choose **Follow this request** on the matching reference. The original ticket now appears under **Following** and the total count stays the same.
+
 ## Technology and storage
 
 - **Interface:** HTML, CSS, and browser JavaScript in `web/`. The request list and detail panel stack on small screens.
@@ -27,12 +33,13 @@ The user picker simulates identities for a local classroom demonstration. The se
 
 ## Team integration
 
-The starter includes the ticket browser, record persistence, role-based read views, and follow/unfollow interaction. The five feature branches extend the same records. F1 adds new request submission, F2 fills assignment and scheduling fields, F3 records progress, F4 handles closure and rework, and F5 builds date-range reporting. Align each feature with its merged SRS requirements.
+The F1 branch adds resident reporting and reference lookup to the shared starter. F2 can fill assignment and scheduling fields, F3 can record progress, F4 can handle closure and rework, and F5 can build date-range reporting using the same ticket records.
 
 | API | Purpose |
 | --- | --- |
 | `GET /api/users` | List the fictional demo identities. |
 | `GET /api/workspace` | Return visible tickets for a resident or caretaker, or counts for management. |
+| `POST /api/tickets` | Submit a resident report with building, location, shared (boolean), description, and submission (a UUID reused when retrying). The server records the selected resident and UTC time, and returns the numeric ID and ticket status. |
 | `PUT /api/tickets/:id/follow` | Follow an open shared ticket using its numeric ID. Repeated calls keep one follow relationship. |
 | `DELETE /api/tickets/:id/follow` | Remove the selected resident's follow relationship. |
 

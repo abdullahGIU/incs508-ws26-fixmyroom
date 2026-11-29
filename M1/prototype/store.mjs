@@ -2,6 +2,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+export const buildings = ['Linden House', 'Birch House', 'Maple House'];
+
 export function openStore(filename) {
   mkdirSync(dirname(filename), { recursive: true });
   const db = new DatabaseSync(filename);
@@ -19,6 +21,10 @@ export function openStore(filename) {
     );
     CREATE TABLE IF NOT EXISTS followers (
       ticket INTEGER REFERENCES tickets(id), user TEXT REFERENCES users(id), PRIMARY KEY(ticket, user)
+    );
+    CREATE TABLE IF NOT EXISTS report_receipts (
+      reporter TEXT NOT NULL REFERENCES users(id), submission TEXT NOT NULL,
+      ticket INTEGER NOT NULL REFERENCES tickets(id), PRIMARY KEY(reporter, submission)
     );
   `);
   if (!db.prepare('SELECT 1 FROM users LIMIT 1').get()) seed(db);
@@ -67,7 +73,44 @@ export function workspace(db, user) {
     FROM tickets t JOIN users u ON u.id=t.reporter
     WHERE ?='Head caretaker' OR t.shared=1 OR t.reporter=?
     ORDER BY t.submitted_at DESC`).all(user.id,user.role,user.id);
-  return { user, tickets };
+  return { user, tickets, buildings };
+}
+
+export function submitReport(db, user, input) {
+  if (user.role !== 'Resident') return { status: 403, error: 'Only residents can report a fault.' };
+  const { building, shared, submission } = input ?? {};
+  const location = typeof input?.location === 'string' ? input.location.trim() : '';
+  const description = typeof input?.description === 'string' ? input.description.trim() : '';
+  if (!buildings.includes(building) || typeof shared !== 'boolean' ||
+      !location || location.length > 100 || !description || description.length > 1500 ||
+      typeof submission !== 'string' || !/^[0-9a-f-]{36}$/i.test(submission)) {
+    return { status: 400, error: 'Choose a building and location type, then enter a location and fault description.' };
+  }
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const receipt = db.prepare(`SELECT t.* FROM report_receipts r JOIN tickets t ON r.ticket=t.id
+      WHERE r.reporter=? AND r.submission=?`).get(user.id, submission);
+    if (receipt) {
+      db.exec('COMMIT');
+      if (receipt.building !== building || receipt.location !== location ||
+          receipt.shared !== Number(shared) || receipt.description !== description) {
+        return { status: 409, error: 'This submission was already used for a different report.' };
+      }
+      return { status: 200, id: receipt.id, ticketStatus: receipt.status };
+    }
+    const firstLine = description.split(/\r?\n/, 1)[0];
+    const title = firstLine.length > 72 ? firstLine.slice(0, 69) + '…' : firstLine;
+    const inserted = db.prepare(`INSERT INTO tickets
+      (title, description, building, location, shared, reporter, submitted_at)
+      VALUES (?,?,?,?,?,?,?)`).run(title, description, building, location, Number(shared), user.id, new Date().toISOString());
+    const id = Number(inserted.lastInsertRowid);
+    db.prepare('INSERT INTO report_receipts (reporter, submission, ticket) VALUES (?,?,?)').run(user.id, submission, id);
+    db.exec('COMMIT');
+    return { status: 201, id, ticketStatus: 'Received' };
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 }
 
 export function followTicket(db, user, id, following) {
