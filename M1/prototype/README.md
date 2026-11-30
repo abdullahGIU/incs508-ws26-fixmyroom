@@ -33,7 +33,15 @@ Switch the demo user to **Ines Roth · Head caretaker**. The **Work queue** show
 3. **R06 (assign and schedule):** Note the reference of a *Received* request. Choose a caretaker or contractor under **Assign to**, enter a visit date and **From** and **To** times, then click **Schedule repair**. Confirm that the reference disappears from **Work queue**. Open **Open** and select the same reference to see its **Scheduled** status, assignee and visit window. Switch to the reporting resident to verify the details on the same ticket.
 4. **Checks:** The server rejects a window that ends before it starts, lasts more than 8 hours, starts in the past, or overlaps another scheduled visit for the same person (try booking **Spree Plumbing GmbH** twice at the same time). Residents and management get *403* if they call the scheduling API.
 
-Note: the F2 branch seeds one more request (**FMR-0106**). If you already have a `data/` database from an earlier branch, delete the `data/` folder or set `FIXMYROOM_DB` to a new file to see it. The new `workers` table is added automatically to an existing database.
+Note: the F2 branch seeds one more request (**FMR-0106**). If you already have a `data/` database from an earlier branch, delete the `data/` folder or set `FIXMYROOM_DB` to a new file to see it. The new `workers` table is added automatically to an existing database. The F3 columns `started_at` and `started_by` are also added to an existing database on start-up.
+
+## Demonstrate F3 — Track repair progress
+
+Uses the starter's demo users: **Leon** reported **FMR-0101**, and **Mira** follows it after step 1 of *Try the shared starter*.
+
+1. **R07 (start work):** As **Ines Roth · Head caretaker**, schedule **FMR-0101** with F2 if it is still *Received*. Open it under **Open**. The **Repair progress** box shows **Start work**. Click it. The confirmation shows *In progress* and the start time. **Start work** only appears on *Scheduled* requests. The API rejects a start on any other status (*409*) and from residents or management (*403*).
+2. **R08 (status for reporter and followers):** Switch to **Leon**, choose **Reported by me** and select **FMR-0101**. It shows *In progress*, a *Work started* time in the list, and *Work started … · recorded by Ines Roth* in the details. Switch to **Mira** and choose **Following** to see the same status.
+3. **R09 (private-room privacy):** As **Mira**, choose **Following**, enter **FMR-0102** (her own private ticket) and press **Enter**. It opens under **All visible**. Now enter **FMR-0104** (Leon's private ticket) and press **Enter**. The server answers *Ticket not found*. Try **FMR-9999** to see the same message for an unknown reference. Switch to **Leon** and open **FMR-0104** to confirm the reporting resident can see it. Ines can open both tickets.
 
 ## Technology and storage
 
@@ -54,6 +62,8 @@ The F1 branch adds resident reporting and reference lookup to the shared starter
 | `PUT /api/tickets/:id/follow` | Follow an open shared ticket using its numeric ID. Repeated calls keep one follow relationship. |
 | `DELETE /api/tickets/:id/follow` | Remove the selected resident's follow relationship. |
 | `PUT /api/tickets/:id/priority` | Head caretaker only. Body `{ "priority": "Urgent" | "Standard" }`. Allowed while the ticket is *Received* or *Scheduled*. |
+| `GET /api/tickets/:id` | F3. Open one ticket. Returns *404 Ticket not found* for an unknown ID **and** for another resident's private-room ticket. Management gets *403*. |
+| `PUT /api/tickets/:id/start` | F3. Head caretaker only. Moves a *Scheduled* ticket to **In progress** and records `started_at` (UTC) and `started_by`. Any other status returns *409*. |
 | `PUT /api/tickets/:id/schedule` | Head caretaker only. Body `{ worker, visitStart, visitEnd }` (worker ID and UTC ISO times). Sets `assignee`, `visit_start`, `visit_end`, and status **Scheduled**. |
 
 For the head caretaker, `GET /api/workspace` also returns `queue` (unassigned open ticket IDs ordered urgent first, then oldest first) and `workers` (caretakers and contractors from the `workers` table).

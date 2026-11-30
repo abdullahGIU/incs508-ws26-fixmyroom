@@ -25,3 +25,15 @@
 
 - OpenAI Codex updated the head caretaker's work queue to show unassigned open tickets, preserved access to scheduled tickets under **Open**, and revised the demo guide. 
 - Using a temporary SQLite database, Codex checked the HTTP API for queue membership and ordering, priority changes, scheduling with a caretaker and a contractor, invalid and overlapping visits, and resident permissions. After a server restart, the reporting resident could retrieve the scheduled ticket and the second resident still followed it.
+
+## 2026-11-30 — F3 repair progress tracking
+
+- Team member: Malak Hashem. Tool: Claude (Anthropic).
+- Purpose and output: Implement R07–R09 on prototype/f3-tracking. Claude added the head caretaker's **Start work** action for scheduled repairs (`PUT /api/tickets/:id/start`, recording the start time and who recorded it), the *Work started* line on the resident's list and ticket details, and a server-side ticket lookup (`GET /api/tickets/:id`) that answers *Ticket not found* for another resident's private-room ticket. The visibility rule is in one function (`canView`), used by both the workspace list and the lookup. Claude also added the `started_at` and `started_by` columns to existing databases, and the F3 demo walkthrough. Claude also produced an early draft of SRS Section 4.3. Malak rewrote the section herself, and the submitted version is her own work.
+- Verification: Claude ran the server with a temporary database and called the API directly. It checked a start on a *Received* ticket (409), a resident calling the start endpoint (403), a successful start, a second start (409), the reporter's and follower's views after the start, a resident opening another resident's private ticket and an unknown reference (both 404 with the same message), the owner and head caretaker opening the private ticket (200), and the start time surviving a server restart. It then drove the interface in headless Chromium: Mira followed FMR-0101, Ines scheduled and started it, Leon and Mira both saw *In progress* with the start time, and Leon's lookup of FMR-0102 showed *Ticket not found*. It also took a phone-width screenshot.
+- Changes after checking: The browser test was changed to wait for the demo-user options to be attached rather than visible. Team review is pending.
+
+## 2026-11-30 — F3 review with Abdullah Sherif
+
+- OpenAI Codex reconciled the two copies of Section 4.3, preserved Malak's requirement statements, restored the complete stimulus/response table and corrected the case page for the privacy constraint.
+- Codex updated exact-reference lookup so a permitted ticket opens from any ticket filter. In Chrome with a temporary SQLite database, Codex checked the start-work transition, reporter and follower progress, permitted lookups from filtered views, and matching responses for private and unknown references. Repeated lookups kept the ticket count unchanged.

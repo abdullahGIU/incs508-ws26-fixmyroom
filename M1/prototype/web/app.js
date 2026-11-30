@@ -1,5 +1,6 @@
 import { bindReportDialog } from './report.js';
 import { staffControls, visitText } from './schedule.js';
+import { startWorkControl, progressText, progressMeta, fullReference } from './progress.js';
 
 const byId = id => document.getElementById(id);
 const identity = byId('identity');
@@ -104,6 +105,8 @@ function draw() {
     if (filter === 'Work queue') {
       node.append(element('span',t.priority + ' · ' + waiting(t.submitted_at),'queue-meta'));
     }
+    const started = progressMeta(t);
+    if (started && filter !== 'Work queue') node.append(element('span',started,'queue-meta'));
     return node;
   });
   byId('list').replaceChildren(...(rows.length ? rows : [element('p','No requests in this view.','empty')]));
@@ -116,11 +119,20 @@ function showDetail(t) {
   const head = element('div',undefined,'detail-head');
   head.append(element('span',reference(t),'ref'),badge(t.status));
   const grid = element('dl');
-  for (const [label,value] of [['Building',t.building],['Location',t.location],['Access',t.shared?'Shared area':'Private room'],['Priority',t.priority],['Reported',dateText(t.submitted_at)],['Assigned to',t.assignee || 'Unassigned'],['Visit window',t.visit_start ? visitText(t) : 'Not scheduled']]) {
+  for (const [label,value] of [['Building',t.building],['Location',t.location],['Access',t.shared?'Shared area':'Private room'],['Priority',t.priority],['Reported',dateText(t.submitted_at)],['Assigned to',t.assignee || 'Unassigned'],['Visit window',t.visit_start ? visitText(t) : 'Not scheduled'],['Work started',progressText(t)]]) {
     const group = element('div'); group.append(element('dt',label),element('dd',value)); grid.append(group);
   }
   panel.append(head,element('h2',t.title),element('p',t.description,'description'),grid);
   if (data.user.role === 'Head caretaker') {
+    const progress = startWorkControl({ ticket: t, api, reference,
+      async done(message) {
+        selected = t.id;
+        const confirmation = byId('confirmation');
+        confirmation.textContent = message;
+        confirmation.hidden = false;
+        await refresh();
+      } });
+    if (progress) panel.append(progress);
     panel.append(staffControls({ ticket: t, workers: data.workers, api, reference,
       async done(message) {
         selected = t.id;
@@ -154,7 +166,32 @@ identity.addEventListener('change',() => {
   byId('workspace').hidden=true; byId('summary').replaceChildren();
   refresh();
 });
-byId('find-ref').addEventListener('input', draw);
+byId('find-ref').addEventListener('input', () => { errorText(''); draw(); });
+byId('find-ref').addEventListener('keydown', async event => {
+  if (event.key !== 'Enter') return;
+  const input = event.currentTarget;
+  const query = input.value;
+  const id = fullReference(query);
+  if (id === null) return;
+  event.preventDefault();
+  const workspaceVersion = version;
+  const previousFilter = filter;
+  const stillCurrent = () => version === workspaceVersion && input.value === query && filter === previousFilter;
+  try {
+    const { ticket } = await api('tickets/' + id);
+    if (!stillCurrent()) return;
+    const index = data.tickets.findIndex(t => t.id === ticket.id);
+    if (index === -1) data.tickets.push(ticket);
+    else data.tickets[index] = ticket;
+    input.value = reference(ticket);
+    filter = 'All visible';
+    selected = ticket.id;
+    errorText('');
+    draw();
+  } catch (err) {
+    if (stillCurrent()) errorText(query.trim().toUpperCase() + ': ' + err.message);
+  }
+});
 bindReportDialog({
   getWorkspace: () => data, api, reference,
   async showResult(id, nextFilter, message) {
