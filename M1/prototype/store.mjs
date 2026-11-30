@@ -33,6 +33,7 @@ export function openStore(filename) {
   `);
   if (!db.prepare('SELECT 1 FROM users LIMIT 1').get()) seed(db);
   if (!db.prepare('SELECT 1 FROM workers LIMIT 1').get()) seedWorkers(db);
+  addProgressColumns(db);
   return db;
 }
 
@@ -92,8 +93,7 @@ export function workspace(db, user) {
   const tickets = db.prepare(`SELECT t.*, u.name AS reporter_name,
     EXISTS(SELECT 1 FROM followers f WHERE f.ticket=t.id AND f.user=?) AS following
     FROM tickets t JOIN users u ON u.id=t.reporter
-    WHERE ?='Head caretaker' OR t.shared=1 OR t.reporter=?
-    ORDER BY t.submitted_at DESC`).all(user.id,user.role,user.id);
+    ORDER BY t.submitted_at DESC`).all(user.id).filter(t => canView(user, t));
   if (user.role !== 'Head caretaker') return { user, tickets, buildings };
   const queue = db.prepare(`SELECT id FROM tickets WHERE assignee IS NULL AND status <> 'Closed'
     ORDER BY CASE priority WHEN 'Urgent' THEN 0 ELSE 1 END, submitted_at ASC, id ASC`).all().map(row => row.id);
@@ -193,4 +193,45 @@ export function scheduleRepair(db, user, id, input) {
     db.exec('ROLLBACK');
     throw err;
   }
+}
+
+// F3 — repair progress tracking (R07–R09).
+// Adds the start-of-work fields to databases created by earlier branches.
+function addProgressColumns(db) {
+  const columns = db.prepare('PRAGMA table_info(tickets)').all().map(c => c.name);
+  if (!columns.includes('started_at')) db.exec('ALTER TABLE tickets ADD COLUMN started_at TEXT');
+  if (!columns.includes('started_by')) db.exec('ALTER TABLE tickets ADD COLUMN started_by TEXT');
+  // Seeded tickets that were already in progress get a start time so residents see one.
+  db.prepare(`UPDATE tickets SET started_at = submitted_at, started_by = COALESCE(assignee, 'Ines Roth')
+    WHERE status = 'In progress' AND started_at IS NULL`).run();
+}
+
+// BR-F3-2: a private-room ticket is visible only to its reporter and to staff.
+// Every resident may see shared-area tickets.
+export function canView(user, ticket) {
+  return user.role === 'Head caretaker' || ticket.shared === 1 || ticket.reporter === user.id;
+}
+
+// R09: opening a ticket by reference. A ticket the user may not see gets the same
+// answer as a reference that does not exist, so its existence is not revealed.
+export function openTicket(db, user, id) {
+  if (user.role === 'Management') return { status: 403, error: 'Management sees aggregate counts only.' };
+  const ticket = db.prepare(`SELECT t.*, u.name AS reporter_name,
+    EXISTS(SELECT 1 FROM followers f WHERE f.ticket=t.id AND f.user=?) AS following
+    FROM tickets t JOIN users u ON u.id=t.reporter WHERE t.id=?`).get(user.id, id);
+  if (!ticket || !canView(user, ticket)) return { status: 404, error: 'Ticket not found.' };
+  return { status: 200, ticket };
+}
+
+// R07 / BR-F3-1: only a Scheduled ticket can be started, and the start time and
+// the staff member who recorded it are saved with the ticket.
+export function startWork(db, user, id) {
+  if (user.role !== 'Head caretaker') return { status: 403, error: 'Only the head caretaker can record that work has started.' };
+  const startedAt = new Date().toISOString();
+  const result = db.prepare(`UPDATE tickets SET status='In progress', started_at=?, started_by=?
+    WHERE id=? AND status='Scheduled'`).run(startedAt, user.name, id);
+  if (result.changes === 1) return { status: 200, ticketStatus: 'In progress', startedAt, startedBy: user.name };
+  const ticket = db.prepare('SELECT status FROM tickets WHERE id=?').get(id);
+  if (!ticket) return { status: 404, error: 'Request not found.' };
+  return { status: 409, error: 'Only a scheduled repair can be started. This request is ' + ticket.status + '.' };
 }
