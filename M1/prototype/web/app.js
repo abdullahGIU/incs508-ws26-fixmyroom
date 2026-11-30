@@ -1,8 +1,9 @@
 import { bindReportDialog } from './report.js';
+import { staffControls, visitText } from './schedule.js';
 
 const byId = id => document.getElementById(id);
 const identity = byId('identity');
-let data, selected, filter = 'All visible', version = 0;
+let data, selected, filter, version = 0;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -19,8 +20,12 @@ function button(text, className, action) {
 const reference = ticket => 'FMR-' + String(ticket.id).padStart(4, '0');
 const dateText = value => new Date(value).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'});
 function badge(status) {
-  const variant = status === 'Closed' ? 'closed' : status === 'In progress' ? 'progress' : '';
+  const variant = status === 'Closed' ? 'closed' : status === 'In progress' ? 'progress' : status === 'Scheduled' ? 'scheduled' : '';
   return element('span', status, 'badge ' + variant);
+}
+function waiting(value) {
+  const hours = Math.max(0, Math.floor((Date.now() - new Date(value)) / 3600000));
+  return hours < 24 ? 'waiting ' + hours + ' h' : 'waiting ' + Math.floor(hours / 24) + ' d ' + (hours % 24) + ' h';
 }
 function errorText(message) {
   byId('error').textContent = message;
@@ -62,20 +67,25 @@ function draw() {
   }));
   byId('workspace').hidden = manager;
   if (manager) return;
-  const filters = data.user.role === 'Resident' ? ['All visible','Reported by me','Following'] : ['All visible','Open','Closed'];
+  const filters = data.user.role === 'Resident' ? ['All visible','Reported by me','Following'] : ['Work queue','All visible','Open','Closed'];
+  if (!filters.includes(filter)) filter = filters[0];
   byId('filters').replaceChildren(...filters.map(name => {
     const node = button(name,'filter',() => { filter=name; selected=null; draw(); byId('filters').querySelector('[aria-pressed=true]').focus(); });
     node.setAttribute('aria-pressed',String(filter === name));
     return node;
   }));
-  const visible = tickets.filter(t => {
+  const queue = data.queue || [];
+  let visible = tickets.filter(t => {
     if (!reference(t).includes(byId('find-ref').value.trim().toUpperCase())) return false;
+    if (filter === 'Work queue') return queue.includes(t.id);
     if (filter === 'Reported by me') return t.reporter === data.user.id;
     if (filter === 'Following') return t.following;
     if (filter === 'Open') return t.status !== 'Closed';
     if (filter === 'Closed') return t.status === 'Closed';
     return true;
   });
+  // F2: the server orders the queue (urgent first, then oldest first).
+  if (filter === 'Work queue') visible.sort((a,b) => queue.indexOf(a.id) - queue.indexOf(b.id));
   const active = visible.find(t => t.id === selected) || visible[0];
   selected = active?.id;
   const rows = visible.map(t => {
@@ -86,8 +96,14 @@ function draw() {
     });
     node.setAttribute('aria-pressed',String(t.id === selected));
     const head = element('div',undefined,'ticket-head');
-    head.append(element('span',reference(t),'ref'),badge(t.status));
+    const tags = element('span',undefined,'tags');
+    if (t.priority === 'Urgent' && t.status !== 'Closed') tags.append(element('span','Urgent','badge urgent'));
+    tags.append(badge(t.status));
+    head.append(element('span',reference(t),'ref'),tags);
     node.append(head,element('strong',t.title),element('span',t.building+' / '+t.location,'location'));
+    if (filter === 'Work queue') {
+      node.append(element('span',t.priority + ' · ' + waiting(t.submitted_at),'queue-meta'));
+    }
     return node;
   });
   byId('list').replaceChildren(...(rows.length ? rows : [element('p','No requests in this view.','empty')]));
@@ -100,10 +116,20 @@ function showDetail(t) {
   const head = element('div',undefined,'detail-head');
   head.append(element('span',reference(t),'ref'),badge(t.status));
   const grid = element('dl');
-  for (const [label,value] of [['Building',t.building],['Location',t.location],['Access',t.shared?'Shared area':'Private room'],['Priority',t.priority],['Reported',dateText(t.submitted_at)],['Assigned to',t.assignee || 'Unassigned']]) {
+  for (const [label,value] of [['Building',t.building],['Location',t.location],['Access',t.shared?'Shared area':'Private room'],['Priority',t.priority],['Reported',dateText(t.submitted_at)],['Assigned to',t.assignee || 'Unassigned'],['Visit window',t.visit_start ? visitText(t) : 'Not scheduled']]) {
     const group = element('div'); group.append(element('dt',label),element('dd',value)); grid.append(group);
   }
   panel.append(head,element('h2',t.title),element('p',t.description,'description'),grid);
+  if (data.user.role === 'Head caretaker') {
+    panel.append(staffControls({ ticket: t, workers: data.workers, api, reference,
+      async done(message) {
+        selected = t.id;
+        const confirmation = byId('confirmation');
+        confirmation.textContent = message;
+        confirmation.hidden = false;
+        await refresh();
+      } }));
+  }
   if (data.user.role === 'Resident' && t.shared && t.reporter !== data.user.id && (t.following || t.status !== 'Closed')) {
     const follow = button(t.following?'Unfollow request':'Follow request','action',async () => {
       follow.disabled = true;
@@ -121,7 +147,7 @@ function showDetail(t) {
 }
 identity.addEventListener('change',() => {
   sessionStorage.setItem('fixmyroom.user',identity.value);
-  filter='All visible'; selected=null;
+  filter=null; selected=null;
   byId('find-ref').value='';
   byId('report-open').hidden=true;
   byId('confirmation').hidden=true;

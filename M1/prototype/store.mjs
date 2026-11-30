@@ -26,8 +26,13 @@ export function openStore(filename) {
       reporter TEXT NOT NULL REFERENCES users(id), submission TEXT NOT NULL,
       ticket INTEGER NOT NULL REFERENCES tickets(id), PRIMARY KEY(reporter, submission)
     );
+    CREATE TABLE IF NOT EXISTS workers (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL CHECK(kind IN ('Caretaker','Contractor')), trade TEXT NOT NULL
+    );
   `);
   if (!db.prepare('SELECT 1 FROM users LIMIT 1').get()) seed(db);
+  if (!db.prepare('SELECT 1 FROM workers LIMIT 1').get()) seedWorkers(db);
   return db;
 }
 
@@ -41,6 +46,7 @@ function seed(db) {
     [102, 'Loose wardrobe hinge', 'The upper hinge has come loose on the wardrobe door.', 'Linden House', 'Room 204', 0, 'mira', 22, 'Received', 'Standard'],
     [103, 'Stairwell light is out', 'The light above the second-floor landing is out.', 'Birch House', 'East stairwell', 1, 'mira', 29, 'In progress', 'Urgent'],
     [104, 'Desk drawer sticks', 'The desk drawer catches on the left runner.', 'Birch House', 'Room 108', 0, 'leon', 48, 'Received', 'Standard'],
+    [106, 'Water leaking under sink', 'Water is pooling under the bathroom sink and spreading across the floor.', 'Maple House', 'Shared bathroom · Floor 2', 1, 'leon', 10, 'Received', 'Standard'],
     [105, 'Washer door latch', 'The door latch was replaced and the resident confirmed the repair.', 'Maple House', 'Laundry room', 1, 'mira', 75, 'Closed', 'Standard']
   ];
   db.exec('BEGIN');
@@ -63,6 +69,21 @@ function seed(db) {
   }
 }
 
+// F2 — people the head caretaker can schedule. Contractors are external firms.
+function seedWorkers(db) {
+  const add = db.prepare('INSERT INTO workers (id,name,kind,trade) VALUES (?,?,?,?)');
+  for (const row of [
+    ['ines', 'Ines Roth', 'Caretaker', 'Head caretaker'],
+    ['jonas', 'Jonas Becker', 'Caretaker', 'General repairs'],
+    ['spree', 'Spree Plumbing GmbH', 'Contractor', 'Plumbing'],
+    ['volt', 'Volt Elektro Berlin', 'Contractor', 'Electrical']
+  ]) add.run(...row);
+}
+
+export const priorities = ['Urgent', 'Standard'];
+// Statuses the head caretaker may still prioritize or (re)schedule.
+const schedulable = ['Received', 'Scheduled'];
+
 export function workspace(db, user) {
   if (user.role === 'Management') {
     const counts = db.prepare('SELECT status, COUNT(*) AS total FROM tickets GROUP BY status').all();
@@ -73,7 +94,11 @@ export function workspace(db, user) {
     FROM tickets t JOIN users u ON u.id=t.reporter
     WHERE ?='Head caretaker' OR t.shared=1 OR t.reporter=?
     ORDER BY t.submitted_at DESC`).all(user.id,user.role,user.id);
-  return { user, tickets, buildings };
+  if (user.role !== 'Head caretaker') return { user, tickets, buildings };
+  const queue = db.prepare(`SELECT id FROM tickets WHERE assignee IS NULL AND status <> 'Closed'
+    ORDER BY CASE priority WHEN 'Urgent' THEN 0 ELSE 1 END, submitted_at ASC, id ASC`).all().map(row => row.id);
+  const workers = db.prepare('SELECT id,name,kind,trade FROM workers ORDER BY kind, name').all();
+  return { user, tickets, buildings, queue, workers };
 }
 
 export function submitReport(db, user, input) {
@@ -121,4 +146,51 @@ export function followTicket(db, user, id, following) {
   if (following) db.prepare('INSERT OR IGNORE INTO followers(ticket,user) VALUES (?,?)').run(id,user.id);
   else db.prepare('DELETE FROM followers WHERE ticket=? AND user=?').run(id,user.id);
   return 200;
+}
+
+export function setPriority(db, user, id, input) {
+  if (user.role !== 'Head caretaker') return { status: 403, error: 'Only the head caretaker can set priority.' };
+  const priority = input?.priority;
+  if (!priorities.includes(priority)) return { status: 400, error: 'Choose Urgent or Standard.' };
+  const ticket = db.prepare('SELECT status FROM tickets WHERE id=?').get(id);
+  if (!ticket) return { status: 404, error: 'Request not found.' };
+  if (!schedulable.includes(ticket.status)) {
+    return { status: 409, error: 'Priority can only change before work has started.' };
+  }
+  db.prepare('UPDATE tickets SET priority=? WHERE id=?').run(priority, id);
+  return { status: 200, priority };
+}
+
+export function scheduleRepair(db, user, id, input) {
+  if (user.role !== 'Head caretaker') return { status: 403, error: 'Only the head caretaker can schedule repairs.' };
+  const worker = db.prepare('SELECT * FROM workers WHERE id=?').get(typeof input?.worker === 'string' ? input.worker : '');
+  if (!worker) return { status: 400, error: 'Choose a caretaker or contractor.' };
+  const start = new Date(input?.visitStart), end = new Date(input?.visitEnd);
+  if (typeof input?.visitStart !== 'string' || typeof input?.visitEnd !== 'string' ||
+      isNaN(start) || isNaN(end)) return { status: 400, error: 'Choose a visit date, start time and end time.' };
+  if (end <= start) return { status: 400, error: 'The visit window must end after it starts.' };
+  if (end - start > 8 * 3600000) return { status: 400, error: 'A visit window can be at most 8 hours.' };
+  if (start < Date.now() - 5 * 60000) return { status: 400, error: 'The visit window cannot start in the past.' };
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const ticket = db.prepare('SELECT status FROM tickets WHERE id=?').get(id);
+    if (!ticket) { db.exec('ROLLBACK'); return { status: 404, error: 'Request not found.' }; }
+    if (!schedulable.includes(ticket.status)) {
+      db.exec('ROLLBACK');
+      return { status: 409, error: 'Only received or scheduled requests can be scheduled.' };
+    }
+    const clash = db.prepare(`SELECT id FROM tickets WHERE id<>? AND assignee=? AND status='Scheduled'
+      AND visit_start < ? AND visit_end > ?`).get(id, worker.name, end.toISOString(), start.toISOString());
+    if (clash) {
+      db.exec('ROLLBACK');
+      return { status: 409, error: worker.name + ' already has a visit in that window (FMR-' + String(clash.id).padStart(4, '0') + ').' };
+    }
+    db.prepare(`UPDATE tickets SET assignee=?, visit_start=?, visit_end=?, status='Scheduled' WHERE id=?`)
+      .run(worker.name, start.toISOString(), end.toISOString(), id);
+    db.exec('COMMIT');
+    return { status: 200, ticketStatus: 'Scheduled', assignee: worker.name };
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 }

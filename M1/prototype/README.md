@@ -24,6 +24,17 @@ The user picker simulates identities for a local classroom demonstration. The se
 2. **R02:** Stop Node with **Ctrl+C**, restart it using the same database, and reload the page. Choose Mira, type the saved reference into **Find by ticket reference**, and compare the location, description and submission time with the original ticket.
 3. **R03:** Switch to Leon. Under **Following**, verify the new shared ticket is absent and note the total count. Open **Report a fault**, choose the same building and **Shared area**, and select or type the same location. Under **Open requests here**, choose **Follow this request** on the matching reference. The original ticket now appears under **Following** and the total count stays the same.
 
+## Demonstrate F2 — Prioritize and schedule repairs
+
+Switch the demo user to **Ines Roth · Head caretaker**. The **Work queue** shows open requests waiting for assignment. Each row shows its priority and how long it has been waiting.
+
+1. **R04 (set urgency):** Select **FMR-0106 Water leaking under sink**. Under **Priority**, choose **Urgent**. A confirmation appears and the request moves up the queue. Choose **Standard** to undo the change. Requests that are already *In progress* or *Closed* show the controls as locked.
+2. **R05 (queue order):** Read the queue from top to bottom. All **Urgent** requests come before **Standard** ones, and within each priority the request that has waited longest comes first. For example, mark **FMR-0104** (about 2 days old) as Urgent. It goes to the top, ahead of the newer urgent requests.
+3. **R06 (assign and schedule):** Note the reference of a *Received* request. Choose a caretaker or contractor under **Assign to**, enter a visit date and **From** and **To** times, then click **Schedule repair**. Confirm that the reference disappears from **Work queue**. Open **Open** and select the same reference to see its **Scheduled** status, assignee and visit window. Switch to the reporting resident to verify the details on the same ticket.
+4. **Checks:** The server rejects a window that ends before it starts, lasts more than 8 hours, starts in the past, or overlaps another scheduled visit for the same person (try booking **Spree Plumbing GmbH** twice at the same time). Residents and management get *403* if they call the scheduling API.
+
+Note: the F2 branch seeds one more request (**FMR-0106**). If you already have a `data/` database from an earlier branch, delete the `data/` folder or set `FIXMYROOM_DB` to a new file to see it. The new `workers` table is added automatically to an existing database.
+
 ## Technology and storage
 
 - **Interface:** HTML, CSS, and browser JavaScript in `web/`. The request list and detail panel stack on small screens.
@@ -42,5 +53,9 @@ The F1 branch adds resident reporting and reference lookup to the shared starter
 | `POST /api/tickets` | Submit a resident report with building, location, shared (boolean), description, and submission (a UUID reused when retrying). The server records the selected resident and UTC time, and returns the numeric ID and ticket status. |
 | `PUT /api/tickets/:id/follow` | Follow an open shared ticket using its numeric ID. Repeated calls keep one follow relationship. |
 | `DELETE /api/tickets/:id/follow` | Remove the selected resident's follow relationship. |
+| `PUT /api/tickets/:id/priority` | Head caretaker only. Body `{ "priority": "Urgent" | "Standard" }`. Allowed while the ticket is *Received* or *Scheduled*. |
+| `PUT /api/tickets/:id/schedule` | Head caretaker only. Body `{ worker, visitStart, visitEnd }` (worker ID and UTC ISO times). Sets `assignee`, `visit_start`, `visit_end`, and status **Scheduled**. |
+
+For the head caretaker, `GET /api/workspace` also returns `queue` (unassigned open ticket IDs ordered urgent first, then oldest first) and `workers` (caretakers and contractors from the `workers` table).
 
 The interface supplies the selected demo identity in the `X-Demo-User` header. Keep database reads and permission checks on the server, and use the existing ticket ID when adding a feature.
