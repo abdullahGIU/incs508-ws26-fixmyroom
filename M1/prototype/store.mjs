@@ -34,6 +34,7 @@ export function openStore(filename) {
   if (!db.prepare('SELECT 1 FROM users LIMIT 1').get()) seed(db);
   if (!db.prepare('SELECT 1 FROM workers LIMIT 1').get()) seedWorkers(db);
   addProgressColumns(db);
+  addClosureSupport(db);
   return db;
 }
 
@@ -207,18 +208,33 @@ function addProgressColumns(db) {
 }
 
 // BR-F3-2: a private-room ticket is visible only to its reporter and to staff.
-// Every resident may see shared-area tickets.
+// Every resident may see shared-area tickets; a caretaker sees only their own assignments.
 export function canView(user, ticket) {
-  return user.role === 'Head caretaker' || ticket.shared === 1 || ticket.reporter === user.id;
+  if (user.role === 'Head caretaker') return true;
+  if (user.role === 'Caretaker') {
+    const workerName = user.worker_name || user.name;
+    return Boolean(workerName && ticket.assignee === workerName);
+  }
+  return ticket.shared === 1 || ticket.reporter === user.id;
+}
+
+export function getUser(db, id) {
+  return db.prepare(`SELECT u.*, w.name AS worker_name, w.kind AS worker_kind
+    FROM users u LEFT JOIN workers w ON w.id = u.worker_id
+    WHERE u.id = ?`).get(id || '');
+}
+
+function fetchTicket(db, userId, id) {
+  return db.prepare(`SELECT t.*, u.name AS reporter_name,
+    EXISTS(SELECT 1 FROM followers f WHERE f.ticket=t.id AND f.user=?) AS following
+    FROM tickets t JOIN users u ON u.id=t.reporter WHERE t.id=?`).get(userId, id);
 }
 
 // R09: opening a ticket by reference. A ticket the user may not see gets the same
 // answer as a reference that does not exist, so its existence is not revealed.
 export function openTicket(db, user, id) {
   if (user.role === 'Management') return { status: 403, error: 'Management sees aggregate counts only.' };
-  const ticket = db.prepare(`SELECT t.*, u.name AS reporter_name,
-    EXISTS(SELECT 1 FROM followers f WHERE f.ticket=t.id AND f.user=?) AS following
-    FROM tickets t JOIN users u ON u.id=t.reporter WHERE t.id=?`).get(user.id, id);
+  const ticket = fetchTicket(db, user.id, id);
   if (!ticket || !canView(user, ticket)) return { status: 404, error: 'Ticket not found.' };
   return { status: 200, ticket };
 }
@@ -234,4 +250,109 @@ export function startWork(db, user, id) {
   const ticket = db.prepare('SELECT status FROM tickets WHERE id=?').get(id);
   if (!ticket) return { status: 404, error: 'Request not found.' };
   return { status: 409, error: 'Only a scheduled repair can be started. This request is ' + ticket.status + '.' };
+}
+
+// F4 — repair confirmation and closure (R10–R12).
+// Links caretaker demo logins to workers on both fresh and previously created databases.
+function addClosureSupport(db) {
+  const columns = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+  if (!columns.includes('worker_id')) {
+    db.exec('ALTER TABLE users ADD COLUMN worker_id TEXT REFERENCES workers(id)');
+  }
+  db.prepare(`INSERT OR IGNORE INTO workers (id, name, kind, trade)
+    VALUES ('jonas', 'Jonas Becker', 'Caretaker', 'General repairs')`).run();
+  db.prepare(`UPDATE users SET worker_id = 'ines'
+    WHERE id = 'ines' AND worker_id IS NULL
+      AND EXISTS (SELECT 1 FROM workers WHERE id = 'ines')`).run();
+  db.prepare(`INSERT OR IGNORE INTO users (id, name, role, worker_id)
+    VALUES ('jonas', 'Jonas Becker', 'Caretaker', 'jonas')`).run();
+  db.prepare(`UPDATE users SET worker_id = 'jonas'
+    WHERE id = 'jonas' AND worker_id IS NULL
+      AND EXISTS (SELECT 1 FROM workers WHERE id = 'jonas')`).run();
+}
+
+// R10: the assigned caretaker, or the head caretaker for an assigned contractor,
+// moves an In progress repair to Awaiting confirmation while preserving F3 fields.
+export function finishWork(db, user, id) {
+  if (user.role !== 'Caretaker' && user.role !== 'Head caretaker') {
+    return { status: 403, error: 'Only the assigned caretaker, or the head caretaker for a contractor, can mark a repair finished.' };
+  }
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const ticket = db.prepare('SELECT id, status, assignee, shared, reporter FROM tickets WHERE id = ?').get(id);
+    if (!ticket || (user.role === 'Caretaker' && ticket.shared === 0 && !canView(user, ticket))) {
+      db.exec('ROLLBACK');
+      return { status: 404, error: 'Ticket not found.' };
+    }
+    const assignedWorker = ticket.assignee
+      ? db.prepare('SELECT id, name, kind FROM workers WHERE name = ?').get(ticket.assignee)
+      : null;
+    const actorWorkerId = user.worker_id || user.id;
+    const actorName = user.worker_name || user.name;
+    const isAssignedCaretaker = assignedWorker?.kind === 'Caretaker' &&
+      (actorWorkerId === assignedWorker.id || actorName === assignedWorker.name);
+    const isHeadForContractor = user.role === 'Head caretaker' && assignedWorker?.kind === 'Contractor';
+    if (!isAssignedCaretaker && !isHeadForContractor) {
+      db.exec('ROLLBACK');
+      return { status: 403, error: 'Only the assigned caretaker, or the head caretaker for a contractor, can mark this repair finished.' };
+    }
+    const result = db.prepare(`UPDATE tickets SET status = 'Awaiting confirmation'
+      WHERE id = ? AND status = 'In progress'`).run(id);
+    if (result.changes !== 1) {
+      db.exec('ROLLBACK');
+      return { status: 409, error: 'Only an in-progress repair can be marked finished. This request is ' + ticket.status + '.' };
+    }
+    const saved = fetchTicket(db, user.id, id);
+    db.exec('COMMIT');
+    return { status: 200, ticketStatus: saved.status, ticket: saved };
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+// R11 / R12: only the original reporter may confirm Fixed (sets Closed and UTC closed_at)
+// or Still broken (returns the same ticket to In progress with closed_at cleared).
+export function confirmRepair(db, user, id, input) {
+  if (user.role !== 'Resident') {
+    return { status: 403, error: 'Only the original reporting resident can confirm whether the repair is fixed.' };
+  }
+  const outcome = input?.outcome;
+  if (outcome !== 'Fixed' && outcome !== 'Still broken') {
+    return { status: 400, error: 'Choose Fixed or Still broken.' };
+  }
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const ticket = db.prepare('SELECT id, status, shared, reporter FROM tickets WHERE id = ?').get(id);
+    if (!ticket || !canView(user, ticket)) {
+      db.exec('ROLLBACK');
+      return { status: 404, error: 'Ticket not found.' };
+    }
+    if (ticket.reporter !== user.id) {
+      db.exec('ROLLBACK');
+      return { status: 403, error: 'Only the original reporting resident can confirm whether the repair is fixed.' };
+    }
+    let result;
+    if (outcome === 'Fixed') {
+      const closedAt = new Date().toISOString();
+      result = db.prepare(`UPDATE tickets SET status = 'Closed', closed_at = ?
+        WHERE id = ? AND status = 'Awaiting confirmation' AND reporter = ?`).run(closedAt, id, user.id);
+    } else {
+      result = db.prepare(`UPDATE tickets SET status = 'In progress', closed_at = NULL
+        WHERE id = ? AND status = 'Awaiting confirmation' AND reporter = ?`).run(id, user.id);
+    }
+    if (result.changes !== 1) {
+      db.exec('ROLLBACK');
+      return {
+        status: 409,
+        error: 'Only a request awaiting confirmation can be confirmed. This request is ' + ticket.status + '.'
+      };
+    }
+    const saved = fetchTicket(db, user.id, id);
+    db.exec('COMMIT');
+    return { status: 200, ticketStatus: saved.status, closedAt: saved.closed_at, ticket: saved };
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 }

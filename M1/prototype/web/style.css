@@ -83,3 +83,8 @@ dt{font-size:12px;color:var(--muted)}dd{margin:1px 0 0;font-weight:600;font-size
 .staff.progress{margin-bottom:12px}
 .staff .hint{font-size:14px;color:var(--muted,#5b6664);margin:0}
 .staff.progress .action{justify-self:start;margin:0}
+/* F4 — repair confirmation and closure */
+.badge.awaiting{color:#6a4107;background:#fae9c8}
+.staff.closure{margin-bottom:12px}
+.staff.closure .action{justify-self:start;margin:0}
+.closure-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}

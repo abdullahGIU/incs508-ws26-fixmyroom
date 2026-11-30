@@ -43,6 +43,26 @@ Uses the starter's demo users: **Leon** reported **FMR-0101**, and **Mira** foll
 2. **R08 (status for reporter and followers):** Switch to **Leon**, choose **Reported by me** and select **FMR-0101**. It shows *In progress*, a *Work started* time in the list, and *Work started … · recorded by Ines Roth* in the details. Switch to **Mira** and choose **Following** to see the same status.
 3. **R09 (private-room privacy):** As **Mira**, choose **Following**, enter **FMR-0102** (her own private ticket) and press **Enter**. It opens under **All visible**. Now enter **FMR-0104** (Leon's private ticket) and press **Enter**. The server answers *Ticket not found*. Try **FMR-9999** to see the same message for an unknown reference. Switch to **Leon** and open **FMR-0104** to confirm the reporting resident can see it. Ines can open both tickets.
 
+## Demonstrate F4 — Repair confirmation and closure
+
+Start from the repository root with a temporary SQLite database so you can also verify persistence across a restart:
+
+```powershell
+$env:FIXMYROOM_DB = Join-Path ([System.IO.Path]::GetTempPath()) ('fixmyroom-f4-' + [guid]::NewGuid().ToString() + '.sqlite')
+node M1/prototype/server.mjs
+```
+
+1. **Setup & R10 (caretaker completion):** As **Mira Weber · Resident**, select **FMR-0101** (*Dripping kitchen tap*, reported by **Leon**) and click **Follow request**. Switch to **Ines Roth · Head caretaker**, schedule **FMR-0101** with **Jonas Becker**, open it under **Open**, and click **Start work**. Notice Ines does not see **Mark repair finished** on Jonas's ticket. Switch to **Jonas Becker · Caretaker**; his workspace shows only his own assignments. Select **FMR-0101** and click **Mark repair finished** — the status becomes **Awaiting confirmation**.
+2. **R10 (contractor completion):** Switch back to **Ines Roth · Head caretaker**, schedule **FMR-0106** with **Spree Plumbing GmbH** (at a non-overlapping time), open it under **Open**, click **Start work**, and then click **Mark repair finished**. **Jonas** cannot see or finish this contractor ticket.
+3. **Follower check & R12 (rework loop):** Switch to **Mira Weber · Resident** under **Following** and open **FMR-0101**. She sees **Awaiting confirmation**, without **Fixed** or **Still broken** buttons. Switch to **Leon Fischer · Resident** under **Reported by me** and open **FMR-0101**. Note the reference and total count, then click **Still broken**. The same ticket returns to **In progress** with **Closed** showing *Not closed yet* and the recorded *Work started* time preserved.
+4. **R11 (closure & restart persistence):** As **Jonas**, open **FMR-0101** and click **Mark repair finished** again. Switch to **Leon**, open **FMR-0101**, and click **Fixed**. The status changes to **Closed** and **Closed** displays the saved closure timestamp. Stop the server with **Ctrl+C**, rerun `node M1/prototype/server.mjs` in the same PowerShell terminal, reload the browser, and reopen **FMR-0101** as **Leon** to verify **Closed** and the exact closure time persist.
+
+Run the automated F4 suite from the repository root:
+
+```powershell
+node --test M1/prototype/test/closure.test.mjs
+```
+
 ## Technology and storage
 
 - **Interface:** HTML, CSS, and browser JavaScript in `web/`. The request list and detail panel stack on small screens.
@@ -65,6 +85,8 @@ The F1 branch adds resident reporting and reference lookup to the shared starter
 | `GET /api/tickets/:id` | F3. Open one ticket. Returns *404 Ticket not found* for an unknown ID **and** for another resident's private-room ticket. Management gets *403*. |
 | `PUT /api/tickets/:id/start` | F3. Head caretaker only. Moves a *Scheduled* ticket to **In progress** and records `started_at` (UTC) and `started_by`. Any other status returns *409*. |
 | `PUT /api/tickets/:id/schedule` | Head caretaker only. Body `{ worker, visitStart, visitEnd }` (worker ID and UTC ISO times). Sets `assignee`, `visit_start`, `visit_end`, and status **Scheduled**. |
+| `PUT /api/tickets/:id/finish` | F4. Assigned caretaker, or head caretaker for an assigned contractor. Moves an *In progress* ticket to **Awaiting confirmation** while preserving `started_at` and `started_by`. |
+| `PUT /api/tickets/:id/confirm` | F4. Original reporting resident only while **Awaiting confirmation**. Body `{ "outcome": "Fixed" | "Still broken" }`. **Fixed** sets **Closed** and UTC `closed_at`; **Still broken** returns the same ticket to **In progress** with `closed_at` cleared. |
 
 For the head caretaker, `GET /api/workspace` also returns `queue` (unassigned open ticket IDs ordered urgent first, then oldest first) and `workers` (caretakers and contractors from the `workers` table).
 
