@@ -95,8 +95,7 @@ export function workspace(db, user) {
     WHERE ?='Head caretaker' OR t.shared=1 OR t.reporter=?
     ORDER BY t.submitted_at DESC`).all(user.id,user.role,user.id);
   if (user.role !== 'Head caretaker') return { user, tickets, buildings };
-  // F2 work queue: open requests, urgent first, then oldest first within each priority.
-  const queue = db.prepare(`SELECT id FROM tickets WHERE status <> 'Closed'
+  const queue = db.prepare(`SELECT id FROM tickets WHERE assignee IS NULL AND status <> 'Closed'
     ORDER BY CASE priority WHEN 'Urgent' THEN 0 ELSE 1 END, submitted_at ASC, id ASC`).all().map(row => row.id);
   const workers = db.prepare('SELECT id,name,kind,trade FROM workers ORDER BY kind, name').all();
   return { user, tickets, buildings, queue, workers };

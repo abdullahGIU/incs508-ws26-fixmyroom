@@ -3,7 +3,7 @@ import { staffControls, visitText } from './schedule.js';
 
 const byId = id => document.getElementById(id);
 const identity = byId('identity');
-let data, selected, filter = 'All visible', version = 0;
+let data, selected, filter, version = 0;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -23,7 +23,6 @@ function badge(status) {
   const variant = status === 'Closed' ? 'closed' : status === 'In progress' ? 'progress' : status === 'Scheduled' ? 'scheduled' : '';
   return element('span', status, 'badge ' + variant);
 }
-const defaultFilter = role => role === 'Head caretaker' ? 'Work queue' : 'All visible';
 function waiting(value) {
   const hours = Math.max(0, Math.floor((Date.now() - new Date(value)) / 3600000));
   return hours < 24 ? 'waiting ' + hours + ' h' : 'waiting ' + Math.floor(hours / 24) + ' d ' + (hours % 24) + ' h';
@@ -103,9 +102,7 @@ function draw() {
     head.append(element('span',reference(t),'ref'),tags);
     node.append(head,element('strong',t.title),element('span',t.building+' / '+t.location,'location'));
     if (filter === 'Work queue') {
-      const meta = [t.priority, waiting(t.submitted_at)];
-      if (t.status === 'Scheduled') meta.push(t.assignee + ' · ' + visitText(t));
-      node.append(element('span',meta.join(' · '),'queue-meta'));
+      node.append(element('span',t.priority + ' · ' + waiting(t.submitted_at),'queue-meta'));
     }
     return node;
   });
