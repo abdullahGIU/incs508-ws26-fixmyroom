@@ -13,6 +13,7 @@
 | Malak Hashem | 10000368 | `malakmohamed16` |
 | Omar Marmoush | 14001357 | `omarmoush` |
 | Salma Hashem | 10000451 | `Salmahashem16` |
+
 ## Running the prototype
 
-See the [prototype run guide](M1/prototype/README.md) for startup instructions and the demo walkthrough.
+Read the [Milestone 1 SRS](M1/SRS.md) for F1–F5 and R01–R15. See the [prototype run guide](M1/prototype/README.md) for startup instructions and the demo walkthrough.
