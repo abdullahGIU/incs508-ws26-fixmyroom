@@ -91,3 +91,16 @@ The F1 branch adds resident reporting and reference lookup to the shared starter
 For the head caretaker, `GET /api/workspace` also returns `queue` (unassigned open ticket IDs ordered urgent first, then oldest first) and `workers` (caretakers and contractors from the `workers` table).
 
 The interface supplies the selected demo identity in the `X-Demo-User` header. Keep database reads and permission checks on the server, and use the existing ticket ID when adding a feature.
+
+## Demonstrate F5 — Maintenance performance reporting
+
+Use a separate terminal from the repository root:
+
+```powershell
+$env:FIXMYROOM_DB = Join-Path $env:TEMP 'fixmyroom-f5.sqlite'
+node M1/prototype/server.mjs
+```
+
+Open `http://127.0.0.1:4173` and switch the demo user to **Kai Adler · Management**. The all-time overview remains above the management report. Enter `2026-11-10` as both UTC dates and generate the report. Change the end date to `2026-11-12`, then generate it again to update the displayed period and totals. Use an empty range such as `2026-12-01` through `2026-12-02` to verify that the count is **0** and the average says **No closed requests**. A reversed range produces a visible correction message. Switch to Mira or Leon; the management report panel disappears and the resident workspace returns.
+
+The report endpoint is `GET /api/reports/maintenance?from=YYYY-MM-DD&to=YYYY-MM-DD`. It returns only `from`, `to`, `count`, and `averageHours`; `averageHours` is `null` for an empty range. The server returns **400** for missing, impossible or reversed dates and **403** for residents and caretakers.

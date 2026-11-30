@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   openStore, getUser, workspace, followTicket, submitReport,
-  setPriority, scheduleRepair, startWork, openTicket, finishWork, confirmRepair
+  setPriority, scheduleRepair, startWork, openTicket, finishWork, confirmRepair, maintenanceReport
 } from './store.mjs';
 
 const defaultDatabase = process.env.FIXMYROOM_DB || fileURLToPath(new URL('./data/fixmyroom.sqlite', import.meta.url));
@@ -75,6 +75,11 @@ export function createFixMyRoomServer(database = defaultDatabase) {
       const user = getUser(db, req.headers['x-demo-user']);
       if (!user) return json(res, 403, { error: 'Choose a demo user.' });
       if (path === '/api/workspace' && req.method === 'GET') return json(res, 200, workspace(db, user));
+      if (path === '/api/reports/maintenance' && req.method === 'GET') {
+        const params = new URL(req.url, 'http://127.0.0.1').searchParams;
+        const { status, ...body } = maintenanceReport(db, user, params.get('from'), params.get('to'));
+        return json(res, status, body);
+      }
       if (path === '/api/tickets' && req.method === 'POST') return await receiveReport(req, res, user);
       // F3 — R09: open one ticket by reference, with the visibility check on the server.
       const one = path.match(/^\/api\/tickets\/(\d+)$/);
