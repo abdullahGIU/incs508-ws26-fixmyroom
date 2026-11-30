@@ -159,22 +159,31 @@ Residents use FixMyRoom to report faults in their rooms or in shared areas. Each
 
 #### 4.3.1 Description and Priority
 
-**Description:** [Describe F3 and the need it addresses.]  
-**Priority and rationale:** [State the priority and explain why.]
+Staff record the moment work on a scheduled repair begins.
+Residents who reported or follow a request can then see that it is in progress and when work started. The details of a private-room request stay visible only to the resident who reported it and to staff.
+
+**Priority — High.**
+The case names this problem directly: residents do not know whether anyone is working on their request (p. 1, Problem).
+Business goal BG3 requires that residents always know the status of their request.
+The recorded start time also gives F5 a timestamp for measuring how quickly requests are handled (BG4).
+The case also says the system stores personal data about residents (p. 3, Known Constraints), so a private-room request must not be visible to other residents.
 
 #### 4.3.2 Stimulus/Response Sequences
 
 | User action or event | Expected system response |
 | --- | --- |
-| [Action or event] | [Observable response] |
+| The head caretaker opens a **Scheduled** request and chooses **Start work**. | FixMyRoom changes the status to **In progress**, records the start time and the staff member who recorded it, and confirms the change. |
+| The head caretaker views a request that is **Received**, **In progress** or **Closed**. | FixMyRoom does not offer **Start work**. A start request sent for that request is rejected and the status does not change. |
+| The reporting resident or a following resident opens the request list after work has started. | FixMyRoom shows the request as **In progress** with the time work started, in the list and in the request details. |
+| A resident enters the reference of another resident's private-room request. | FixMyRoom answers **Ticket not found**, the same response given for a reference that does not exist, and shows no details. |
 
 #### 4.3.3 Requirements
 
 | ID | Type | Requirement statement | Case source | Prototype check |
 | --- | --- | --- | --- | --- |
-| R07 | | | | |
-| R08 | | | | |
-| R09 | | | | |
+| R07 | FR | When a request has the status Scheduled, the head caretaker shall be able to mark it In progress. FixMyRoom shall record the start time and the name of the staff member who recorded it. A request with any other status shall not be moved to In progress. | FixMyRoom case, p. 1, Problem ("Residents do not know whether anyone is working on their request"), and p. 2, BG3 and BG4. Recording the start through the head caretaker is a team decision, because the case leaves open how caretakers and contractors work today and which devices they have. | As Ines Roth, schedule FMR-0101 and choose Start work. Verify that the status becomes In progress with a start time and "recorded by Ines Roth". Verify that Start work is not offered on a Received or In progress request, and that the start API returns 409 for those requests and 403 for a resident. |
+| R08 | FR | For every request a resident reported or follows, FixMyRoom shall show the resident its current status and, once work has started, the time it started. | FixMyRoom case, p. 2, BG3 ("Residents always know the status of their request"). | After R07, switch to Leon (reporter) under Reported by me and to Mira (follower) under Following. Verify that both see FMR-0101 as In progress with the same start time. |
+| R09 | NFR | The details of a private-room request shall be available only to the resident who reported it and to staff. When any other resident requests it, including by entering its reference, FixMyRoom shall answer Ticket not found, the same response given for a reference that does not exist. | FixMyRoom case, p. 3, Known Constraints ("The system will store personal data about residents"). Hiding whether the reference exists is a team decision. | As Mira, enter FMR-0104 (Leon's private-room request) and press Enter. Verify that Ticket not found appears and no details are shown, exactly as for FMR-9999. As Leon and as Ines, verify that FMR-0104 opens. |
 
 ### 4.4 F4 — Repair Confirmation and Closure
 
