@@ -189,22 +189,26 @@ The case also says the system stores personal data about residents (p. 3, Known 
 
 #### 4.4.1 Description and Priority
 
-**Description:** [Describe F4 and the need it addresses.]  
-**Priority and rationale:** [State the priority and explain why.]
+When repair work finishes, the responsible caretaker records that the repair is ready for the resident to check. For a job assigned to an external contractor, the head caretaker records this step. The resident who originally reported the fault decides whether it is fixed. If the fault persists, work continues on the same ticket.
+
+**Priority — High.** Residents need to know whether their fault has been resolved. A resident-confirmed closure also gives management a clear end time for measuring how long requests take. The case identifies closing requests as in scope. The team chose the original reporter as the person who confirms the outcome.
 
 #### 4.4.2 Stimulus/Response Sequences
 
 | User action or event | Expected system response |
 | --- | --- |
-| [Action or event] | [Observable response] |
+| The responsible caretaker marks an **In progress** repair as finished, or the head caretaker does so for a contractor. | The same ticket changes to **Awaiting confirmation**. The reporting resident sees **Fixed** and **Still broken**. |
+| The reporting resident chooses **Fixed**. | The ticket changes to **Closed**. FixMyRoom records the closure time and displays the final status on the original reference. |
+| The reporting resident chooses **Still broken**. | The ticket returns to **In progress** under the original reference. Its closure time remains empty and the caretaker can continue the repair. |
+| A second resident follows the shared ticket and opens it while it awaits confirmation. | The follower can see the status. Only the original reporting resident can submit the closure decision. |
 
 #### 4.4.3 Requirements
 
 | ID | Type | Requirement statement | Case source | Prototype check |
 | --- | --- | --- | --- | --- |
-| R10 | | | | |
-| R11 | | | | |
-| R12 | | | | |
+| R10 | FR | For an **In progress** request, FixMyRoom shall allow the assigned caretaker, or the head caretaker acting for an assigned external contractor, to mark the repair finished and change the same request to **Awaiting confirmation**. | FixMyRoom case, p. 2, Scope Hints (closing requests) and BG3. The team chose who records completion for each assignment type. | Start a caretaker-assigned repair and mark it finished as its assigned caretaker. Verify the reporting resident sees **Awaiting confirmation** on the same reference. Repeat for a contractor-assigned repair as the head caretaker. |
+| R11 | FR | When the original reporting resident chooses **Fixed** on a request that is **Awaiting confirmation**, FixMyRoom shall close that request and record its closure time. | FixMyRoom case, p. 2, Scope Hints (closing requests), BG3 and BG4. Resident confirmation defines the end of handling time for this project. | As the reporter, choose **Fixed**. Reload the ticket and verify the same reference shows **Closed** with a saved closure time. Verify a resident following a shared ticket cannot make this decision. |
+| R12 | FR | When the original reporting resident chooses **Still broken** on a request that is **Awaiting confirmation**, FixMyRoom shall return that request to **In progress** under its existing reference, without creating another request or recording a closure time. | FixMyRoom case, p. 1, Problem (duplicate requests), and p. 2, BG1 and BG3. Continuing work on the same request is a team decision. | Note the ticket reference and request count. Choose **Still broken** as its reporter. Verify **In progress**, the same reference and count, and an empty closure time. Mark it finished again and verify the reporter can confirm the later repair. |
 
 ### 4.5 F5 — Maintenance Performance Reporting
 
