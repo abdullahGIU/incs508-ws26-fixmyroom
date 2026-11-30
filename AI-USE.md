@@ -17,7 +17,8 @@
 ## 2026-11-30 — F2 prioritization and scheduling
 
 - Team member: Salma Hashem. Tool: Claude Code (Anthropic).
-- Purpose and output: Implement R04–R06 on prototype/f2-scheduling. Claude added a head-caretaker work queue (open requests, urgent first, oldest first within each priority), Urgent/Standard priority controls, a `workers` table of caretakers and contractors, and a form to assign a repair with a visit date and time window. Scheduling sets the status to **Scheduled**. It also added the server endpoints, one extra seeded request (FMR-0106), and the F2 demo walkthrough. - Other AI use (Salma Hashem, Claude): help with Git/GitHub commands and explanations of the SRS template and case study. No SRS text was generated; Section 4.2 was written by me.
+- Purpose and output: Implement R04–R06 on prototype/f2-scheduling. Claude added a head-caretaker work queue (open requests, urgent first, oldest first within each priority), Urgent/Standard priority controls, a `workers` table of caretakers and contractors, and a form to assign a repair with a visit date and time window. Scheduling sets the status to **Scheduled**. It also added the server endpoints, one extra seeded request (FMR-0106), and the F2 demo walkthrough.
+- Other AI use (Salma Hashem, Claude): help with Git/GitHub commands and explanations of the SRS template and case study. Salma committed the F2 section. In the team-leader session Codex also supplied a draft of Section 4.2.
 - Verification: Claude ran the server with a temporary database and called the API directly. It checked the queue order before and after changing priorities, a successful schedule, rejection of a clashing visit for the same contractor, a window that ends before it starts, a priority change on an in-progress request, and a resident calling a staff endpoint (403). It then drove the interface in headless Chromium as the head caretaker: it marked FMR-0104 Urgent, saw it move to the top of the queue, scheduled it with a caretaker, and confirmed the status changed to Scheduled. It also checked the layout at phone width and that there were no console errors.
 - Changes after checking: None needed. Team review is pending.
 
@@ -52,7 +53,13 @@ OpenAI Codex added a persistent confirmation round and a regression check for st
 
 ## 2026-11-30 — F5 maintenance performance reporting
 
-- Team member: Member 5. Tool: Claude (Anthropic).
-- Purpose and output: Implement R13-R15 on both `srs/f5-reports` and `prototype/f5-reports`. Member 5 supplied the complete SRS text for Section 4.5, and Claude replaced that section with the supplied wording, including the description, priority, stimulus/response sequences and exactly three requirement rows. Claude also added the SQLite-backed UTC date-range report, the management-only API, the management date inputs and summary results, an empty-period message, and the demo walkthrough.
+- Team member: Abdullah Abbas (snorkley). Tool: Claude (Anthropic).
+- Member 5 reported using Claude for F5. The pushed feature branch contained the SQLite report, management UI, tests and demo guide. The remote SRS branch still contained the outline at final integration.
 - Verification: Claude added a focused Node test using temporary SQLite databases. Checks cover a 10-12 November UTC range with closing tickets at the 10th and 12th boundaries, a 2-hour and 4-hour elapsed time with a 3-hour mean, same-day and empty ranges, reopening a closed ticket, impossible and reversed dates, summary-only API fields, and resident/caretaker 403 responses. The test also starts the real server and calls the report endpoint. Browser UI work was documented for Kai Adler and resident switching.
 - Test status: Run `node --test M1/prototype/test/reports.test.mjs` after implementation. Browser automation and GitHub PR creation require local interactive verification and GitHub CLI/auth where unavailable.
+
+## 2026-12-01 — Milestone integration with Abdullah Sherif
+
+- OpenAI Codex supplied earlier feature and requirement drafts, including Section 4.1 and the F4 and F5 handoff text. The team’s commits and subsequent edits are recorded in Git history. During finalization Codex integrated the agreed F5 wording, edited the shared SRS sections and appendices, and repaired formatting in Section 4.2.
+- Codex combined the F4 and F5 changes, retained both server routes, refined the reporting tests and demo guide, and checked the final reporting calculations and role changes.
+- All five Node tests passed. A Chrome walkthrough at 390 pixels covered report submission, persistence across restart, following, queue priority, scheduling, tracking, private-ticket lookup, returning and closing the same repair, and management reports for populated and empty periods.

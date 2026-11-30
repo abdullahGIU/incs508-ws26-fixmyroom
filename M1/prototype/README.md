@@ -37,7 +37,7 @@ Note: the F2 branch seeds one more request (**FMR-0106**). If you already have a
 
 ## Demonstrate F3 — Track repair progress
 
-Uses the starter's demo users: **Leon** reported **FMR-0101**, and **Mira** follows it after step 1 of *Try the shared starter*.
+Uses the starter's demo users: **Leon** reported **FMR-0101**, and **Mira** follows it after choosing **Follow request** in *Try the shared starter*.
 
 1. **R07 (start work):** As **Ines Roth · Head caretaker**, schedule **FMR-0101** with F2 if it is still *Received*. Open it under **Open**. The **Repair progress** box shows **Start work**. Click it. The confirmation shows *In progress* and the start time. **Start work** only appears on *Scheduled* requests. The API rejects a start on any other status (*409*) and from residents or management (*403*).
 2. **R08 (status for reporter and followers):** Switch to **Leon**, choose **Reported by me** and select **FMR-0101**. It shows *In progress*, a *Work started* time in the list, and *Work started … · recorded by Ines Roth* in the details. Switch to **Mira** and choose **Following** to see the same status.
@@ -72,7 +72,7 @@ node --test M1/prototype/test/closure.test.mjs
 
 ## Team integration
 
-The F1 branch adds resident reporting and reference lookup to the shared starter. F2 can fill assignment and scheduling fields, F3 can record progress, F4 can handle closure and rework, and F5 can build date-range reporting using the same ticket records.
+The five features share the same ticket ID, role checks and SQLite database. The submission, start and closure timestamps connect the resident workflow to management reporting.
 
 | API | Purpose |
 | --- | --- |
@@ -94,13 +94,14 @@ The interface supplies the selected demo identity in the `X-Demo-User` header. K
 
 ## Demonstrate F5 — Maintenance performance reporting
 
-Use a separate terminal from the repository root:
+Continue with the same running server and database used for F4. After closing a repair, switch to **Kai Adler · Management**. Set both UTC dates to the date of the saved closure timestamp. Select **Generate report** and verify that the closed repair contributes to the count. Select a period before any demo tickets were submitted to see **0** and **No closed requests**. Try a reversed date range and check the correction message. Switch to a resident and check that the report disappears.
+
+To reproduce the numerical example with fixed test data, run the following from the repository root:
 
 ```powershell
-$env:FIXMYROOM_DB = Join-Path $env:TEMP 'fixmyroom-f5.sqlite'
-node M1/prototype/server.mjs
+node --test M1/prototype/test/closure.test.mjs M1/prototype/test/reports.test.mjs
 ```
 
-Open `http://127.0.0.1:4173` and switch the demo user to **Kai Adler · Management**. The all-time overview remains above the management report. Enter `2026-11-10` as both UTC dates and generate the report. Change the end date to `2026-11-12`, then generate it again to update the displayed period and totals. Use an empty range such as `2026-12-01` through `2026-12-02` to verify that the count is **0** and the average says **No closed requests**. A reversed range produces a visible correction message. Switch to Mira or Leon; the management report panel disappears and the resident workspace returns.
+The reporting fixture contains two qualifying tickets that took two and four hours. The expected results for 10–12 November 2026 UTC are **2 closed requests** and **3 hours** average.
 
 The report endpoint is `GET /api/reports/maintenance?from=YYYY-MM-DD&to=YYYY-MM-DD`. It returns only `from`, `to`, `count`, and `averageHours`; `averageHours` is `null` for an empty range. The server returns **400** for missing, impossible or reversed dates and **403** for residents and caretakers.
