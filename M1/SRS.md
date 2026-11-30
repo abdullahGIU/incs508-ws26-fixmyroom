@@ -134,22 +134,26 @@ Residents use FixMyRoom to report faults in their rooms or in shared areas. Each
 
 #### 4.2.1 Description and Priority
 
-**Description:** [Describe F2 and the need it addresses.]  
-**Priority and rationale:** [State the priority and explain why.]
+**Description:** [The head caretaker uses this feature to decide which repair needs attention next, who will carry it out, and when the visit will take place.]  
+**Priority and rationale:** [High, The case identifies a problem with the current printed list. Caretakers can see the jobs but cannot tell which ones are urgent. A prioritized queue supports business goal BG2 by helping the head caretaker schedule urgent repairs first.]
 
 #### 4.2.2 Stimulus/Response Sequences
 
 | User action or event | Expected system response |
 | --- | --- |
-| [Action or event] | [Observable response] |
+| The head caretaker opens *Work queue*.| FixMyRoom lists open requests that have no assignee. Urgent requests appear first. Within each priority, the oldest request appears first |
+|The head caretaker changes a leaking-pipe request from *Standard* to *Urgent*.| FixMyRoom saves the new priority and moves the request into the Urgent group according to its original submission time. |
+| The head caretaker selects a contractor, enters a visit date and time window, and chooses *Schedule repair. | FixMyRoom records the assignment on the same ticket, changes its status to **Scheduled, and removes it from **Work queue. The ticket remains visible under **Open*. |
+| The head caretaker tries to book the same contractor for an overlapping visit. | FixMyRoom explains the conflict and leaves the second ticket unchanged. |
+
 
 #### 4.2.3 Requirements
 
 | ID | Type | Requirement statement | Case source | Prototype check |
 | --- | --- | --- | --- | --- |
-| R04 | | | | |
-| R05 | | | | |
-| R06 | | | | |
+| R04 | FR |FixMyRoom shall allow the head caretaker to set a request’s priority to *Urgent* or *Standard* while its status is *Received* or *Scheduled.| Case, p. 2, BG2, and p. 3, question 1. The team chose the head caretaker as the decision-maker and agreed on two priority levels. | As the head caretaker, change a **Received* request from *Standard* to *Urgent. Refresh and verify the same ticket shows **Urgent. Change it back and verify it shows **Standard*|
+| R05 | FR |The head caretaker’s work queue shall show only open requests without an assignee, ordered by priority (*Urgent* before *Standard) and then by submission time (oldest first within each priority). |  Case, p. 1, *Problem, and p. 2, BG2. The unassigned-only filter and oldest-first rule are team decisions.| With at least three unassigned requests, mark two *Urgent* and leave one *Standard*. Verify the older Urgent request appears first, the newer Urgent request second, and the Standard request third. Schedule one of them and verify its reference disappears from the queue.|
+| R06 | FR | When the head caretaker assigns a *Received* request to a caretaker or external contractor and saves a valid visit window, FixMyRoom shall store the assignee and visit start and end times on the original ticket and change its status to *Scheduled. |Case, p. 1, *Context, and p. 2, Scope Hints — Assigning and scheduling work. The visit window and *Scheduled* status are team decisions.| Note a Received ticket’s reference. Select a caretaker and a future visit window, then save. Under *Open, find the same reference and verify the assignee, visit times, and **Scheduled* status. Repeat on a second ticket with an external contractor.|
 
 ### 4.3 F3 — Repair Progress Tracking
 
