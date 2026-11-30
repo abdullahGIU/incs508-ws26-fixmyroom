@@ -1,6 +1,7 @@
 import { bindReportDialog } from './report.js';
 import { staffControls, visitText } from './schedule.js';
 import { startWorkControl, progressText, progressMeta, fullReference } from './progress.js';
+import { closureText, closureMeta, finishWorkControl, residentConfirmControl } from './closure.js';
 
 const byId = id => document.getElementById(id);
 const identity = byId('identity');
@@ -21,7 +22,15 @@ function button(text, className, action) {
 const reference = ticket => 'FMR-' + String(ticket.id).padStart(4, '0');
 const dateText = value => new Date(value).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'});
 function badge(status) {
-  const variant = status === 'Closed' ? 'closed' : status === 'In progress' ? 'progress' : status === 'Scheduled' ? 'scheduled' : '';
+  const variant = status === 'Closed'
+    ? 'closed'
+    : status === 'Awaiting confirmation'
+      ? 'awaiting'
+      : status === 'In progress'
+        ? 'progress'
+        : status === 'Scheduled'
+          ? 'scheduled'
+          : '';
   return element('span', status, 'badge ' + variant);
 }
 function waiting(value) {
@@ -37,7 +46,11 @@ async function api(path, method = 'GET', fields) {
   if (fields) headers['Content-Type'] = 'application/json';
   const response = await fetch('/api/' + path, { method, headers, body: JSON.stringify(fields) });
   const result = await response.json();
-  if (!response.ok) throw Error(result.error || 'Request failed.');
+  if (!response.ok) {
+    const err = Error(result.error || 'Request failed.');
+    err.status = response.status;
+    throw err;
+  }
   return result;
 }
 async function refresh() {
@@ -68,13 +81,13 @@ function draw() {
   }));
   const reportPanel = byId('maintenance-report');
   reportPanel.hidden = !manager;
-  if (manager) {
-    byId('workspace').hidden = true;
-    return;
-  }
   byId('workspace').hidden = manager;
   if (manager) return;
-  const filters = data.user.role === 'Resident' ? ['All visible','Reported by me','Following'] : ['Work queue','All visible','Open','Closed'];
+  const filters = data.user.role === 'Resident'
+    ? ['All visible', 'Reported by me', 'Following']
+    : data.user.role === 'Caretaker'
+      ? ['Assigned to me', 'Open', 'Closed']
+      : ['Work queue', 'All visible', 'Open', 'Closed'];
   if (!filters.includes(filter)) filter = filters[0];
   byId('filters').replaceChildren(...filters.map(name => {
     const node = button(name,'filter',() => { filter=name; selected=null; draw(); byId('filters').querySelector('[aria-pressed=true]').focus(); });
@@ -111,8 +124,8 @@ function draw() {
     if (filter === 'Work queue') {
       node.append(element('span',t.priority + ' · ' + waiting(t.submitted_at),'queue-meta'));
     }
-    const started = progressMeta(t);
-    if (started && filter !== 'Work queue') node.append(element('span',started,'queue-meta'));
+    const meta = closureMeta(t) || progressMeta(t);
+    if (meta && filter !== 'Work queue') node.append(element('span',meta,'queue-meta'));
     return node;
   });
   byId('list').replaceChildren(...(rows.length ? rows : [element('p','No requests in this view.','empty')]));
@@ -125,28 +138,46 @@ function showDetail(t) {
   const head = element('div',undefined,'detail-head');
   head.append(element('span',reference(t),'ref'),badge(t.status));
   const grid = element('dl');
-  for (const [label,value] of [['Building',t.building],['Location',t.location],['Access',t.shared?'Shared area':'Private room'],['Priority',t.priority],['Reported',dateText(t.submitted_at)],['Assigned to',t.assignee || 'Unassigned'],['Visit window',t.visit_start ? visitText(t) : 'Not scheduled'],['Work started',progressText(t)]]) {
-    const group = element('div'); group.append(element('dt',label),element('dd',value)); grid.append(group);
+  for (const [label,value] of [
+    ['Building',t.building],['Location',t.location],['Access',t.shared?'Shared area':'Private room'],
+    ['Priority',t.priority],['Reported',dateText(t.submitted_at)],['Assigned to',t.assignee || 'Unassigned'],
+    ['Visit window',t.visit_start ? visitText(t) : 'Not scheduled'],['Work started',progressText(t)],
+    ['Closed',closureText(t)]
+  ]) {
+    const group = element('div');
+    const dd = element('dd',value);
+    if (label === 'Closed' && t.closed_at) dd.title = t.closed_at;
+    group.append(element('dt',label),dd);
+    grid.append(group);
   }
   panel.append(head,element('h2',t.title),element('p',t.description,'description'),grid);
+  const done = async message => {
+    selected = t.id;
+    const confirmation = byId('confirmation');
+    confirmation.textContent = message;
+    confirmation.hidden = false;
+    await refresh();
+  };
+  const onConflict = async message => {
+    selected = t.id;
+    byId('confirmation').hidden = true;
+    await refresh();
+    errorText(message);
+  };
   if (data.user.role === 'Head caretaker') {
-    const progress = startWorkControl({ ticket: t, api, reference,
-      async done(message) {
-        selected = t.id;
-        const confirmation = byId('confirmation');
-        confirmation.textContent = message;
-        confirmation.hidden = false;
-        await refresh();
-      } });
+    const progress = startWorkControl({ ticket: t, api, reference, done });
     if (progress) panel.append(progress);
-    panel.append(staffControls({ ticket: t, workers: data.workers, api, reference,
-      async done(message) {
-        selected = t.id;
-        const confirmation = byId('confirmation');
-        confirmation.textContent = message;
-        confirmation.hidden = false;
-        await refresh();
-      } }));
+    const completion = finishWorkControl({ ticket: t, user: data.user, workers: data.workers, api, reference, done, onConflict });
+    if (completion) panel.append(completion);
+    panel.append(staffControls({ ticket: t, workers: data.workers, api, reference, done }));
+  }
+  if (data.user.role === 'Caretaker') {
+    const completion = finishWorkControl({ ticket: t, user: data.user, api, reference, done, onConflict });
+    if (completion) panel.append(completion);
+  }
+  if (data.user.role === 'Resident') {
+    const confirmationControl = residentConfirmControl({ ticket: t, user: data.user, api, reference, done, onConflict });
+    if (confirmationControl) panel.append(confirmationControl);
   }
   if (data.user.role === 'Resident' && t.shared && t.reporter !== data.user.id && (t.following || t.status !== 'Closed')) {
     const follow = button(t.following?'Unfollow request':'Follow request','action',async () => {
@@ -163,7 +194,10 @@ function showDetail(t) {
     panel.append(follow);
   }
 }
+let reportVersion = 0;
 identity.addEventListener('change',() => {
+  reportVersion++;
+  byId('maintenance-report').hidden = true;
   sessionStorage.setItem('fixmyroom.user',identity.value);
   filter=null; selected=null;
   byId('find-ref').value='';
@@ -176,6 +210,7 @@ identity.addEventListener('change',() => {
 });
 byId('report-range').addEventListener('submit', async event => {
   event.preventDefault();
+  const requestVersion = ++reportVersion;
   const from = byId('report-from').value;
   const to = byId('report-to').value;
   const error = byId('maintenance-report-error');
@@ -193,6 +228,7 @@ byId('report-range').addEventListener('submit', async event => {
   }
   try {
     const result = await api('reports/maintenance?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to));
+    if (requestVersion !== reportVersion) return;
     byId('report-period').textContent = result.from + ' to ' + result.to + ' (UTC)';
     byId('report-count').textContent = String(result.count);
     byId('report-average').textContent = result.averageHours === null
@@ -200,6 +236,7 @@ byId('report-range').addEventListener('submit', async event => {
       : (Number.isInteger(result.averageHours) ? String(result.averageHours) : result.averageHours.toFixed(2)) + ' hours';
     byId('report-results').hidden = false;
   } catch (err) {
+    if (requestVersion !== reportVersion) return;
     error.textContent = err.message;
     error.hidden = false;
   }
@@ -222,7 +259,7 @@ byId('find-ref').addEventListener('keydown', async event => {
     if (index === -1) data.tickets.push(ticket);
     else data.tickets[index] = ticket;
     input.value = reference(ticket);
-    filter = 'All visible';
+    filter = data.user.role === 'Caretaker' ? 'Assigned to me' : 'All visible';
     selected = ticket.id;
     errorText('');
     draw();

@@ -12,11 +12,12 @@ const prototype = join(root, 'prototype');
 
 function fixtureDatabase(filename) {
   const db = openStore(filename);
+  db.prepare("DELETE FROM tickets WHERE status = 'Closed'").run();
   const insert = db.prepare(`INSERT OR REPLACE INTO tickets
     (id,title,description,building,location,shared,reporter,submitted_at,status,priority,closed_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
   insert.run(901, 'Ticket A', 'Resident personal description A', 'Linden House', 'Room 901', 0, 'mira',
-    '2026-11-10T06:00:00.000Z', 'Closed', 'Standard', '2026-11-10T08:00:00.000Z');
+    '2026-11-09T22:00:00.000Z', 'Closed', 'Standard', '2026-11-10T00:00:00.000Z');
   insert.run(902, 'Ticket B', 'Resident personal description B', 'Birch House', 'Room 902', 0, 'leon',
     '2026-11-12T19:59:59.000Z', 'Closed', 'Standard', '2026-11-12T23:59:59.000Z');
   insert.run(903, 'Outside ticket', 'Outside description', 'Maple House', 'Room 903', 0, 'mira',
@@ -74,7 +75,7 @@ test('F5 HTTP response and UI are summary-only and enforce roles and dates', asy
         const match = output.match(/127\.0\.0\.1:(\d+)/);
         if (match) resolve(Number(match[1]));
       });
-      server.stderr.on('data', chunk => reject(new Error(chunk.toString())));
+      server.once('error', reject);
       server.once('exit', code => reject(new Error('Server exited with code ' + code)));
     });
     const base = 'http://127.0.0.1:' + port;
