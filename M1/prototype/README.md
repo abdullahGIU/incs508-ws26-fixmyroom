@@ -41,7 +41,7 @@ Uses the starter's demo users: **Leon** reported **FMR-0101**, and **Mira** foll
 
 1. **R07 (start work):** As **Ines Roth · Head caretaker**, schedule **FMR-0101** with F2 if it is still *Received*. Open it under **Open**. The **Repair progress** box shows **Start work**. Click it. The confirmation shows *In progress* and the start time. **Start work** only appears on *Scheduled* requests. The API rejects a start on any other status (*409*) and from residents or management (*403*).
 2. **R08 (status for reporter and followers):** Switch to **Leon**, choose **Reported by me** and select **FMR-0101**. It shows *In progress*, a *Work started* time in the list, and *Work started … · recorded by Ines Roth* in the details. Switch to **Mira** and choose **Following** to see the same status.
-3. **R09 (private-room privacy):** Stay as **Mira**, type **FMR-0104** (Leon's private desk-drawer request) in **Find by reference** and press **Enter**. The server answers *Ticket not found*, exactly as it does for **FMR-9999**. Switch to **Leon** and do the same with **FMR-0104**: his own ticket opens. Ines can open both. Following a private ticket is also refused.
+3. **R09 (private-room privacy):** As **Mira**, choose **Following**, enter **FMR-0102** (her own private ticket) and press **Enter**. It opens under **All visible**. Now enter **FMR-0104** (Leon's private ticket) and press **Enter**. The server answers *Ticket not found*. Try **FMR-9999** to see the same message for an unknown reference. Switch to **Leon** and open **FMR-0104** to confirm the reporting resident can see it. Ines can open both tickets.
 
 ## Technology and storage
 

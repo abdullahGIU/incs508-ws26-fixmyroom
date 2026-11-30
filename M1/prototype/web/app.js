@@ -167,20 +167,29 @@ identity.addEventListener('change',() => {
   refresh();
 });
 byId('find-ref').addEventListener('input', () => { errorText(''); draw(); });
-// F3 — R09: pressing Enter on a full reference that is not in the list asks the server,
-// which answers "Ticket not found." for a reference the user may not open.
 byId('find-ref').addEventListener('keydown', async event => {
   if (event.key !== 'Enter') return;
-  const id = fullReference(byId('find-ref').value);
-  if (id === null || (data.tickets || []).some(t => t.id === id)) return;
-  const user = identity.value;
+  const input = event.currentTarget;
+  const query = input.value;
+  const id = fullReference(query);
+  if (id === null) return;
+  event.preventDefault();
+  const workspaceVersion = version;
+  const previousFilter = filter;
+  const stillCurrent = () => version === workspaceVersion && input.value === query && filter === previousFilter;
   try {
     const { ticket } = await api('tickets/' + id);
-    if (identity.value !== user) return;
-    data.tickets.push(ticket);
-    filter = 'All visible'; selected = ticket.id; draw();
+    if (!stillCurrent()) return;
+    const index = data.tickets.findIndex(t => t.id === ticket.id);
+    if (index === -1) data.tickets.push(ticket);
+    else data.tickets[index] = ticket;
+    input.value = reference(ticket);
+    filter = 'All visible';
+    selected = ticket.id;
+    errorText('');
+    draw();
   } catch (err) {
-    if (identity.value === user) errorText(byId('find-ref').value.trim().toUpperCase() + ': ' + err.message);
+    if (stillCurrent()) errorText(query.trim().toUpperCase() + ': ' + err.message);
   }
 });
 bindReportDialog({
