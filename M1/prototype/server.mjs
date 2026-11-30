@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { openStore, workspace, followTicket, submitReport, setPriority, scheduleRepair, startWork, openTicket } from './store.mjs';
+import { openStore, workspace, followTicket, submitReport, setPriority, scheduleRepair, startWork, openTicket, maintenanceReport } from './store.mjs';
 
 const port = Number(process.env.PORT || 4173);
 const database = process.env.FIXMYROOM_DB || fileURLToPath(new URL('./data/fixmyroom.sqlite', import.meta.url));
@@ -65,6 +65,11 @@ const server = createServer(async (req, res) => {
     const user = db.prepare('SELECT * FROM users WHERE id=?').get(req.headers['x-demo-user'] || '');
     if (!user) return json(res, 403, { error: 'Choose a demo user.' });
     if (path === '/api/workspace' && req.method === 'GET') return json(res, 200, workspace(db, user));
+    if (path === '/api/reports/maintenance' && req.method === 'GET') {
+      const params = new URL(req.url, 'http://127.0.0.1').searchParams;
+      const { status, ...result } = maintenanceReport(db, user, params.get('from'), params.get('to'));
+      return json(res, status, status === 200 ? result : { error: result.error });
+    }
     if (path === '/api/tickets' && req.method === 'POST') return await receiveReport(req, res, user);
     // F3 — R09: open one ticket by reference, with the visibility check on the server.
     const one = path.match(/^\/api\/tickets\/(\d+)$/);

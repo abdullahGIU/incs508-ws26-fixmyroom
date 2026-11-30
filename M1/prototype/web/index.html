@@ -22,6 +22,20 @@
     <p id="confirmation" role="status" hidden></p>
     <p id="error" role="alert" hidden></p>
     <section id="summary" aria-label="Request counts"></section>
+    <section id="maintenance-report" class="panel report-panel" aria-labelledby="report-heading" hidden>
+      <h2 id="report-heading">Maintenance performance report</h2>
+      <form id="report-range" class="report-form">
+        <label>UTC start date<input id="report-from" type="date" required></label>
+        <label>UTC end date<input id="report-to" type="date" required></label>
+        <button type="submit" class="action">Generate report</button>
+      </form>
+      <p id="maintenance-report-error" class="staff-error" role="alert" hidden></p>
+      <dl id="report-results" class="report-results" aria-live="polite" hidden>
+        <div><dt>Selected period</dt><dd id="report-period"></dd></div>
+        <div><dt>Closed requests</dt><dd id="report-count"></dd></div>
+        <div><dt>Average handling time</dt><dd id="report-average"></dd></div>
+      </dl>
+    </section>
     <div id="workspace" class="layout" hidden>
       <section class="panel list-panel" aria-label="Ticket list">
         <div class="list-top"><h2>Requests</h2><div id="filters" aria-label="Filter requests"></div>

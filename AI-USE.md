@@ -37,3 +37,10 @@
 
 - OpenAI Codex reconciled the two copies of Section 4.3, preserved Malak's requirement statements, restored the complete stimulus/response table and corrected the case page for the privacy constraint.
 - Codex updated exact-reference lookup so a permitted ticket opens from any ticket filter. In Chrome with a temporary SQLite database, Codex checked the start-work transition, reporter and follower progress, permitted lookups from filtered views, and matching responses for private and unknown references. Repeated lookups kept the ticket count unchanged.
+
+## 2026-11-30 — F5 maintenance performance reporting
+
+- Team member: Member 5. Tool: Claude (Anthropic).
+- Purpose and output: Implement R13-R15 on both `srs/f5-reports` and `prototype/f5-reports`. Member 5 supplied the complete SRS text for Section 4.5, and Claude replaced that section with the supplied wording, including the description, priority, stimulus/response sequences and exactly three requirement rows. Claude also added the SQLite-backed UTC date-range report, the management-only API, the management date inputs and summary results, an empty-period message, and the demo walkthrough.
+- Verification: Claude added a focused Node test using temporary SQLite databases. Checks cover a 10-12 November UTC range with closing tickets at the 10th and 12th boundaries, a 2-hour and 4-hour elapsed time with a 3-hour mean, same-day and empty ranges, reopening a closed ticket, impossible and reversed dates, summary-only API fields, and resident/caretaker 403 responses. The test also starts the real server and calls the report endpoint. Browser UI work was documented for Kai Adler and resident switching.
+- Test status: Run `node --test M1/prototype/test/reports.test.mjs` after implementation. Browser automation and GitHub PR creation require local interactive verification and GitHub CLI/auth where unavailable.

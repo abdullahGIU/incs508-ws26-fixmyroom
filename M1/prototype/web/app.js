@@ -66,6 +66,12 @@ function draw() {
     card.append(element('strong',value),element('span',label));
     return card;
   }));
+  const reportPanel = byId('maintenance-report');
+  reportPanel.hidden = !manager;
+  if (manager) {
+    byId('workspace').hidden = true;
+    return;
+  }
   byId('workspace').hidden = manager;
   if (manager) return;
   const filters = data.user.role === 'Resident' ? ['All visible','Reported by me','Following'] : ['Work queue','All visible','Open','Closed'];
@@ -161,10 +167,42 @@ identity.addEventListener('change',() => {
   sessionStorage.setItem('fixmyroom.user',identity.value);
   filter=null; selected=null;
   byId('find-ref').value='';
+  byId('report-results').hidden=true;
+  byId('maintenance-report-error').hidden=true;
   byId('report-open').hidden=true;
   byId('confirmation').hidden=true;
   byId('workspace').hidden=true; byId('summary').replaceChildren();
   refresh();
+});
+byId('report-range').addEventListener('submit', async event => {
+  event.preventDefault();
+  const from = byId('report-from').value;
+  const to = byId('report-to').value;
+  const error = byId('maintenance-report-error');
+  error.hidden = true;
+  byId('report-results').hidden = true;
+  if (!from || !to) {
+    error.textContent = 'Choose both a start date and an end date.';
+    error.hidden = false;
+    return;
+  }
+  if (to < from) {
+    error.textContent = 'Correct the dates: the end date is earlier than the start date.';
+    error.hidden = false;
+    return;
+  }
+  try {
+    const result = await api('reports/maintenance?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to));
+    byId('report-period').textContent = result.from + ' to ' + result.to + ' (UTC)';
+    byId('report-count').textContent = String(result.count);
+    byId('report-average').textContent = result.averageHours === null
+      ? 'No closed requests'
+      : (Number.isInteger(result.averageHours) ? String(result.averageHours) : result.averageHours.toFixed(2)) + ' hours';
+    byId('report-results').hidden = false;
+  } catch (err) {
+    error.textContent = err.message;
+    error.hidden = false;
+  }
 });
 byId('find-ref').addEventListener('input', () => { errorText(''); draw(); });
 byId('find-ref').addEventListener('keydown', async event => {

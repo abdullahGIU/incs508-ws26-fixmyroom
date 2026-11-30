@@ -235,3 +235,41 @@ export function startWork(db, user, id) {
   if (!ticket) return { status: 404, error: 'Request not found.' };
   return { status: 409, error: 'Only a scheduled repair can be started. This request is ' + ticket.status + '.' };
 }
+
+// F5 — R13–R15: aggregate report, with UTC calendar-date boundaries.
+export function maintenanceReport(db, user, from, to) {
+  if (user.role !== 'Management') return { status: 403, error: 'Only management can view maintenance reports.' };
+
+  const dateParts = value => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+    return { year, month, day };
+  };
+  const startParts = dateParts(from);
+  const endParts = dateParts(to);
+  if (!startParts || !endParts) return { status: 400, error: 'Enter valid start and end dates.' };
+
+  const start = new Date(Date.UTC(startParts.year, startParts.month - 1, startParts.day));
+  const end = new Date(Date.UTC(endParts.year, endParts.month - 1, endParts.day));
+  if (end < start) return { status: 400, error: 'The end date cannot be earlier than the start date.' };
+
+  end.setUTCDate(end.getUTCDate() + 1);
+  const row = db.prepare(`
+    SELECT COUNT(DISTINCT id) AS count,
+      AVG((unixepoch(closed_at) - unixepoch(submitted_at)) / 3600.0) AS averageHours
+    FROM tickets
+    WHERE status = 'Closed'
+      AND closed_at >= ?
+      AND closed_at < ?
+  `).get(start.toISOString(), end.toISOString());
+
+  return {
+    status: 200,
+    from,
+    to,
+    count: Number(row.count),
+    averageHours: row.count === 0 ? null : Number(row.averageHours)
+  };
+}
