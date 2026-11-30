@@ -1,14 +1,14 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { openStore, workspace, followTicket, submitReport } from './store.mjs';
+import { openStore, workspace, followTicket, submitReport, setPriority, scheduleRepair } from './store.mjs';
 
 const port = Number(process.env.PORT || 4173);
 const database = process.env.FIXMYROOM_DB || fileURLToPath(new URL('./data/fixmyroom.sqlite', import.meta.url));
 const db = openStore(database);
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
-  ['/report.js', ['report.js', 'text/javascript']],
+  ['/report.js', ['report.js', 'text/javascript']], ['/schedule.js', ['schedule.js', 'text/javascript']],
   ['/style.css', ['style.css', 'text/css']]
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(new URL('./web/' + file, import.meta.url)) }]));
 
@@ -17,22 +17,36 @@ function json(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-async function receiveReport(req, res, user) {
-  if (user.role !== 'Resident') return json(res, 403, { error: 'Only residents can report a fault.' });
+// Reads a small JSON body; returns undefined after sending an error response.
+async function readJson(req, res) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
-    return json(res, 415, { error: 'Send the report as JSON.' });
+    json(res, 415, { error: 'Send the data as JSON.' });
+    return;
   }
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 16384) return json(res, 413, { error: 'Report is too large.' });
+    if (size > 16384) { json(res, 413, { error: 'Request is too large.' }); return; }
     chunks.push(chunk);
   }
-  let fields;
-  try { fields = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-  catch { return json(res, 400, { error: 'Invalid report data.' }); }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {}; }
+  catch { json(res, 400, { error: 'Invalid request data.' }); }
+}
+
+async function receiveReport(req, res, user) {
+  if (user.role !== 'Resident') return json(res, 403, { error: 'Only residents can report a fault.' });
+  const fields = await readJson(req, res);
+  if (fields === undefined) return;
   const { status, ...result } = submitReport(db, user, fields);
+  return json(res, status, result);
+}
+
+async function staffAction(req, res, user, action, id) {
+  if (user.role !== 'Head caretaker') return json(res, 403, { error: 'Only the head caretaker can do this.' });
+  const fields = await readJson(req, res);
+  if (fields === undefined) return;
+  const { status, ...result } = action(db, user, id, fields);
   return json(res, status, result);
 }
 
@@ -51,6 +65,10 @@ const server = createServer(async (req, res) => {
     if (!user) return json(res, 403, { error: 'Choose a demo user.' });
     if (path === '/api/workspace' && req.method === 'GET') return json(res, 200, workspace(db, user));
     if (path === '/api/tickets' && req.method === 'POST') return await receiveReport(req, res, user);
+    const staff = path.match(/^\/api\/tickets\/(\d+)\/(priority|schedule)$/);
+    if (staff && req.method === 'PUT') {
+      return await staffAction(req, res, user, staff[2] === 'priority' ? setPriority : scheduleRepair, Number(staff[1]));
+    }
     const match = path.match(/^\/api\/tickets\/(\d+)\/follow$/);
     if (match && ['PUT','DELETE'].includes(req.method)) {
       const status = followTicket(db,user,Number(match[1]),req.method === 'PUT');

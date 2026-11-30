@@ -62,3 +62,20 @@ dt{font-size:12px;color:var(--muted)}dd{margin:1px 0 0;font-weight:600;font-size
 #match-list button{background:white}
 #report-error{color:#83281d}
 .ticket strong,.description,.detail h2,dd,#match-list span{overflow-wrap:anywhere}
+/* F2 — work queue and scheduling */
+.tags{display:flex;gap:5px}
+.badge.urgent{color:#fff;background:#b3402a}.badge.scheduled{color:#5b3d78;background:#efe6f7}
+.queue-meta{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.staff{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);display:grid;gap:10px}
+.staff h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent)}
+.segmented{display:flex;gap:6px}
+.seg{padding:7px 16px;border:1px solid var(--line);border-radius:5px;background:white;color:var(--ink);font-weight:600}
+.seg[aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep)}
+.seg.urgent[aria-pressed=true]{background:#b3402a;border-color:#b3402a}
+.schedule-form{display:grid;gap:10px}
+.schedule-form label{display:grid;gap:3px;font-size:13px;font-weight:600}
+.schedule-form select,.schedule-form input{font:inherit;font-size:15px;padding:7px 9px;border:1px solid #889b90;border-radius:5px;background:white;color:var(--ink);min-width:0}
+.window{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}
+.schedule-form .action{margin:4px 0 0;justify-self:start}
+.staff-error{color:#83281d;font-size:14px}
+@media(max-width:440px){.window{grid-template-columns:1fr 1fr}.window label:first-child{grid-column:1/-1}}
