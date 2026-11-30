@@ -91,7 +91,9 @@ export function residentConfirmControl({ ticket, user, api, reference, done, onC
     broken.disabled = true;
     error.hidden = true;
     try {
-      const result = await api('tickets/' + ticket.id + '/confirm', 'PUT', { outcome });
+      const result = await api('tickets/' + ticket.id + '/confirm', 'PUT', {
+        outcome, confirmationRound: ticket.confirmation_round
+      });
       const message = result.ticketStatus === 'Closed'
         ? reference(ticket) + ' · Closed at ' + dateText(result.closedAt) + '.'
         : reference(ticket) + ' · Returned to ' + result.ticketStatus + ' for further repair.';

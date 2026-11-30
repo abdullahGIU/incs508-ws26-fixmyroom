@@ -143,7 +143,7 @@ test('F4 caretaker flow, rework loop, persistence across restart, and follower r
     const rework = await app.api(`/api/tickets/${ticketId}/confirm`, {
       method: 'PUT',
       user: 'leon',
-      body: { outcome: 'Still broken' }
+      body: { outcome: 'Still broken', confirmationRound: leonView.data.ticket.confirmation_round }
     });
     assert.equal(rework.status, 200);
     assert.equal(rework.data.ticketStatus, 'In progress');
@@ -167,10 +167,26 @@ test('F4 caretaker flow, rework loop, persistence across restart, and follower r
     assert.equal(finished2.status, 200);
     assert.equal(finished2.data.ticketStatus, 'Awaiting confirmation');
 
+    // A tab opened before rework must not answer for the new repair attempt.
+    for (const body of [
+      { outcome: 'Fixed', confirmationRound: leonView.data.ticket.confirmation_round },
+      { outcome: 'Still broken', confirmationRound: leonView.data.ticket.confirmation_round },
+      { outcome: 'Fixed' }
+    ]) {
+      const stale = await app.api(`/api/tickets/${ticketId}/confirm`, { method: 'PUT', user: 'leon', body });
+      assert.equal(stale.status, 409);
+    }
+    await app.close();
+    app = await startTestServer(dbPath);
+    const latest = (await app.api(`/api/tickets/${ticketId}`, { user: 'leon' })).data.ticket;
+    assert.equal(latest.status, 'Awaiting confirmation');
+    assert.equal(latest.closed_at, null);
+    assert.notEqual(latest.confirmation_round, leonView.data.ticket.confirmation_round);
+    assert.equal(latest.confirmation_round, finished2.data.ticket.confirmation_round);
     const closed = await app.api(`/api/tickets/${ticketId}/confirm`, {
       method: 'PUT',
       user: 'leon',
-      body: { outcome: 'Fixed' }
+      body: { outcome: 'Fixed', confirmationRound: latest.confirmation_round }
     });
     assert.equal(closed.status, 200);
     assert.equal(closed.data.ticketStatus, 'Closed');
@@ -232,19 +248,20 @@ test('F4 contractor flow, premature/repeated/concurrent actions, privacy, and le
     assert.deepEqual([f1.status, f2.status].sort(), [200, 409]);
 
     // Concurrent conflicting resident answers: only one succeeds, the other gets 409.
+    const confirmationRound = (await app.api('/api/tickets/101', { user: 'leon' })).data.ticket.confirmation_round;
     const [c1, c2] = await Promise.all([
-      app.api('/api/tickets/101/confirm', { method: 'PUT', user: 'leon', body: { outcome: 'Fixed' } }),
-      app.api('/api/tickets/101/confirm', { method: 'PUT', user: 'leon', body: { outcome: 'Still broken' } })
+      app.api('/api/tickets/101/confirm', { method: 'PUT', user: 'leon', body: { outcome: 'Fixed', confirmationRound } }),
+      app.api('/api/tickets/101/confirm', { method: 'PUT', user: 'leon', body: { outcome: 'Still broken', confirmationRound } })
     ]);
     assert.deepEqual([c1.status, c2.status].sort(), [200, 409]);
     const winner = c1.status === 200 ? c1 : c2;
     if (winner.data.ticketStatus === 'In progress') {
       // Finish again and close it so we can test second response on a Closed ticket.
-      await app.api('/api/tickets/101/finish', { method: 'PUT', user: 'ines' });
+      const next = await app.api('/api/tickets/101/finish', { method: 'PUT', user: 'ines' });
       const closeRes = await app.api('/api/tickets/101/confirm', {
         method: 'PUT',
         user: 'leon',
-        body: { outcome: 'Fixed' }
+        body: { outcome: 'Fixed', confirmationRound: next.data.ticket.confirmation_round }
       });
       assert.equal(closeRes.status, 200);
     }

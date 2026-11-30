@@ -86,7 +86,7 @@ The F1 branch adds resident reporting and reference lookup to the shared starter
 | `PUT /api/tickets/:id/start` | F3. Head caretaker only. Moves a *Scheduled* ticket to **In progress** and records `started_at` (UTC) and `started_by`. Any other status returns *409*. |
 | `PUT /api/tickets/:id/schedule` | Head caretaker only. Body `{ worker, visitStart, visitEnd }` (worker ID and UTC ISO times). Sets `assignee`, `visit_start`, `visit_end`, and status **Scheduled**. |
 | `PUT /api/tickets/:id/finish` | F4. Assigned caretaker, or head caretaker for an assigned contractor. Moves an *In progress* ticket to **Awaiting confirmation** while preserving `started_at` and `started_by`. |
-| `PUT /api/tickets/:id/confirm` | F4. Original reporting resident only while **Awaiting confirmation**. Body `{ "outcome": "Fixed" | "Still broken" }`. **Fixed** sets **Closed** and UTC `closed_at`; **Still broken** returns the same ticket to **In progress** with `closed_at` cleared. |
+| `PUT /api/tickets/:id/confirm` | F4. Original reporting resident only while **Awaiting confirmation**. Send the outcome (**Fixed** or **Still broken**) and `confirmationRound` from the displayed ticket field `confirmation_round`. A stale response returns 409. **Fixed** sets **Closed** and UTC `closed_at`; **Still broken** returns the same ticket to **In progress** with `closed_at` cleared. |
 
 For the head caretaker, `GET /api/workspace` also returns `queue` (unassigned open ticket IDs ordered urgent first, then oldest first) and `workers` (caretakers and contractors from the `workers` table).
 

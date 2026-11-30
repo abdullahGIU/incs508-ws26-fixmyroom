@@ -255,6 +255,10 @@ export function startWork(db, user, id) {
 // F4 — repair confirmation and closure (R10–R12).
 // Links caretaker demo logins to workers on both fresh and previously created databases.
 function addClosureSupport(db) {
+  const ticketColumns = db.prepare('PRAGMA table_info(tickets)').all();
+  if (!ticketColumns.some(column => column.name === 'confirmation_round')) {
+    db.exec('ALTER TABLE tickets ADD COLUMN confirmation_round INTEGER NOT NULL DEFAULT 0');
+  }
   const columns = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
   if (!columns.includes('worker_id')) {
     db.exec('ALTER TABLE users ADD COLUMN worker_id TEXT REFERENCES workers(id)');
@@ -296,7 +300,7 @@ export function finishWork(db, user, id) {
       db.exec('ROLLBACK');
       return { status: 403, error: 'Only the assigned caretaker, or the head caretaker for a contractor, can mark this repair finished.' };
     }
-    const result = db.prepare(`UPDATE tickets SET status = 'Awaiting confirmation'
+    const result = db.prepare(`UPDATE tickets SET status = 'Awaiting confirmation', confirmation_round = confirmation_round + 1
       WHERE id = ? AND status = 'In progress'`).run(id);
     if (result.changes !== 1) {
       db.exec('ROLLBACK');
@@ -323,7 +327,7 @@ export function confirmRepair(db, user, id, input) {
   }
   db.exec('BEGIN IMMEDIATE');
   try {
-    const ticket = db.prepare('SELECT id, status, shared, reporter FROM tickets WHERE id = ?').get(id);
+    const ticket = db.prepare('SELECT status, shared, reporter, confirmation_round FROM tickets WHERE id = ?').get(id);
     if (!ticket || !canView(user, ticket)) {
       db.exec('ROLLBACK');
       return { status: 404, error: 'Ticket not found.' };
@@ -332,22 +336,20 @@ export function confirmRepair(db, user, id, input) {
       db.exec('ROLLBACK');
       return { status: 403, error: 'Only the original reporting resident can confirm whether the repair is fixed.' };
     }
-    let result;
-    if (outcome === 'Fixed') {
-      const closedAt = new Date().toISOString();
-      result = db.prepare(`UPDATE tickets SET status = 'Closed', closed_at = ?
-        WHERE id = ? AND status = 'Awaiting confirmation' AND reporter = ?`).run(closedAt, id, user.id);
-    } else {
-      result = db.prepare(`UPDATE tickets SET status = 'In progress', closed_at = NULL
-        WHERE id = ? AND status = 'Awaiting confirmation' AND reporter = ?`).run(id, user.id);
-    }
-    if (result.changes !== 1) {
+    if (ticket.status !== 'Awaiting confirmation') {
       db.exec('ROLLBACK');
       return {
         status: 409,
         error: 'Only a request awaiting confirmation can be confirmed. This request is ' + ticket.status + '.'
       };
     }
+    if (input.confirmationRound !== ticket.confirmation_round) {
+      db.exec('ROLLBACK');
+      return { status: 409, error: 'Refresh the page and review the current repair attempt before answering.' };
+    }
+    const fixed = outcome === 'Fixed';
+    db.prepare('UPDATE tickets SET status = ?, closed_at = ? WHERE id = ?')
+      .run(fixed ? 'Closed' : 'In progress', fixed ? new Date().toISOString() : null, id);
     const saved = fetchTicket(db, user.id, id);
     db.exec('COMMIT');
     return { status: 200, ticketStatus: saved.status, closedAt: saved.closed_at, ticket: saved };
