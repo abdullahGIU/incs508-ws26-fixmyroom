@@ -20,7 +20,11 @@ export function staffControls({ ticket, workers, api, reference, done }) {
   const editable = ['Received', 'Scheduled'].includes(ticket.status);
   if (!editable) {
     box.append(el('p', { className: 'empty', textContent:
-      ticket.status === 'Closed' ? 'This request is closed.' : 'Work has started, so priority and schedule are locked.' }));
+      ticket.status === 'Closed'
+        ? 'This request is closed.'
+        : ticket.status === 'Awaiting confirmation'
+          ? 'Awaiting resident confirmation, so priority and schedule are locked.'
+          : 'Work has started, so priority and schedule are locked.' }));
     return box;
   }
   const error = el('p', { className: 'staff-error', role: 'alert', hidden: true });
