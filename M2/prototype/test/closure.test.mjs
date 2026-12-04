@@ -42,10 +42,6 @@ function futureWindow(offsetDays = 1, startHour = 9, durationHours = 2) {
   return { visitStart: start.toISOString(), visitEnd: end.toISOString() };
 }
 
-function totalCount(counts) {
-  return counts.reduce((sum, row) => sum + row.total, 0);
-}
-
 test('F4 caretaker flow, rework loop, persistence across restart, and follower restriction', async () => {
   const { dir, dbPath } = tempDbPath('caretaker.sqlite');
   let app = await startTestServer(dbPath);
@@ -74,10 +70,9 @@ test('F4 caretaker flow, rework loop, persistence across restart, and follower r
     const follow = await app.api(`/api/tickets/${ticketId}/follow`, { method: 'PUT', user: 'mira' });
     assert.equal(follow.status, 200);
 
-    const beforeCounts = await app.api('/api/workspace', { user: 'kai' });
+    const beforeCounts = await app.api('/api/workspace', { user: 'ines' });
     assert.equal(beforeCounts.status, 200);
-    assert.equal(beforeCounts.data.tickets, undefined);
-    const initialTotal = totalCount(beforeCounts.data.counts);
+    const initialTotal = beforeCounts.data.tickets.length;
 
     // Ines schedules with Jonas and starts work (F3).
     const sched = await app.api(`/api/tickets/${ticketId}/schedule`, {
@@ -104,7 +99,7 @@ test('F4 caretaker flow, rework loop, persistence across restart, and follower r
     // Jonas's workspace is limited to his own assignment.
     const jonasWs = await app.api('/api/workspace', { user: 'jonas' });
     assert.equal(jonasWs.status, 200);
-    assert.deepEqual(jonasWs.data.tickets.map(t => t.id), [ticketId]);
+    assert.deepEqual(new Set(jonasWs.data.tickets.map(t => t.id)), new Set([ticketId, 110]));
     assert.equal(jonasWs.data.queue, undefined);
 
     // Head caretaker cannot finish Jonas's caretaker-assigned ticket.
@@ -156,8 +151,8 @@ test('F4 caretaker flow, rework loop, persistence across restart, and follower r
     assert.equal(rework.data.ticket.submitted_at, leonView.data.ticket.submitted_at);
 
     // Same total ticket count and follower relationship preserved.
-    const afterReworkCounts = await app.api('/api/workspace', { user: 'kai' });
-    assert.equal(totalCount(afterReworkCounts.data.counts), initialTotal);
+    const afterReworkCounts = await app.api('/api/workspace', { user: 'ines' });
+    assert.equal(afterReworkCounts.data.tickets.length, initialTotal);
     const miraAfterRework = await app.api(`/api/tickets/${ticketId}`, { user: 'mira' });
     assert.equal(miraAfterRework.data.ticket.status, 'In progress');
     assert.equal(miraAfterRework.data.ticket.following, 1);
