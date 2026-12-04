@@ -4,13 +4,13 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   openStore, getUser, workspace, followTicket, submitReport,
-  setPriority, scheduleRepair, startWork, openTicket, finishWork, confirmRepair, maintenanceReport
+  setPriority, scheduleRepair, startWork, openTicket, finishWork, confirmRepair, setAccess
 } from './store.mjs';
 
 const defaultDatabase = process.env.FIXMYROOM_DB || fileURLToPath(new URL('./data/fixmyroom.sqlite', import.meta.url));
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
-  ['report.js', 'report.js'], ['schedule.js', 'schedule.js'],
+  ['access.js', 'access.js'], ['report.js', 'report.js'], ['schedule.js', 'schedule.js'],
   ['progress.js', 'progress.js'], ['closure.js', 'closure.js'],
   ['/style.css', ['style.css', 'text/css']]
 ].map(entry => {
@@ -70,15 +70,17 @@ export function createFixMyRoomServer(database = defaultDatabase) {
         return res.end(asset.body);
       }
       if (path === '/api/users' && req.method === 'GET') {
-        return json(res, 200, db.prepare('SELECT id,name,role FROM users ORDER BY rowid').all());
+        return json(res, 200, db.prepare("SELECT id,name,role FROM users WHERE role IN ('Resident','Head caretaker','Caretaker') ORDER BY rowid").all());
       }
       const user = getUser(db, req.headers['x-demo-user']);
       if (!user) return json(res, 403, { error: 'Choose a demo user.' });
       if (path === '/api/workspace' && req.method === 'GET') return json(res, 200, workspace(db, user));
-      if (path === '/api/reports/maintenance' && req.method === 'GET') {
-        const params = new URL(req.url, 'http://127.0.0.1').searchParams;
-        const { status, ...body } = maintenanceReport(db, user, params.get('from'), params.get('to'));
-        return json(res, status, body);
+      const access = path.match(/^\/api\/tickets\/(\d+)\/access$/);
+      if (access && req.method === 'PUT') {
+        const input = await readJson(req, res);
+        if (input === undefined) return;
+        const { status, ...result } = setAccess(db, user, Number(access[1]), input);
+        return json(res, status, result);
       }
       if (path === '/api/tickets' && req.method === 'POST') return await receiveReport(req, res, user);
       // F3 — R09: open one ticket by reference, with the visibility check on the server.

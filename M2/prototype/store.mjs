@@ -31,17 +31,29 @@ export function openStore(filename) {
       kind TEXT NOT NULL CHECK(kind IN ('Caretaker','Contractor')), trade TEXT NOT NULL
     );
   `);
-  if (!db.prepare('SELECT 1 FROM users LIMIT 1').get()) seed(db);
+  const fresh = !db.prepare('SELECT 1 FROM users LIMIT 1').get();
+  if (fresh) seed(db);
   if (!db.prepare('SELECT 1 FROM workers LIMIT 1').get()) seedWorkers(db);
   addProgressColumns(db);
   addClosureSupport(db);
+  addAccessSupport(db);
+  if (fresh) {
+    const now = Date.now();
+    const hour = 3600000;
+    db.prepare(`INSERT INTO tickets (id, title, description, building, location, shared, reporter,
+      submitted_at, status, assignee, visit_start, visit_end)
+      VALUES (110, 'Radiator stays cold', 'The bedroom radiator stays cold even on its highest setting.',
+        'Linden House', 'Room 204', 0, 'mira', ?, 'Scheduled', 'Jonas Becker', ?, ?)`)
+      .run(new Date(now - 20 * hour).toISOString(), new Date(now - hour / 2).toISOString(),
+        new Date(now + hour / 2).toISOString());
+  }
   return db;
 }
 
 function seed(db) {
   const users = [
     ['mira', 'Mira Weber', 'Resident'], ['leon', 'Leon Fischer', 'Resident'],
-    ['ines', 'Ines Roth', 'Head caretaker'], ['kai', 'Kai Adler', 'Management']
+    ['ines', 'Ines Roth', 'Head caretaker']
   ];
   const tickets = [
     [101, 'Dripping kitchen tap', 'The cold tap keeps dripping even when fully closed.', 'Linden House', 'Shared kitchen · Floor 1', 1, 'leon', 4, 'Received', 'Standard'],
@@ -87,10 +99,6 @@ export const priorities = ['Urgent', 'Standard'];
 const schedulable = ['Received', 'Scheduled'];
 
 export function workspace(db, user) {
-  if (user.role === 'Management') {
-    const counts = db.prepare('SELECT status, COUNT(*) AS total FROM tickets GROUP BY status').all();
-    return { user, counts };
-  }
   const tickets = db.prepare(`SELECT t.*, u.name AS reporter_name,
     EXISTS(SELECT 1 FROM followers f WHERE f.ticket=t.id AND f.user=?) AS following
     FROM tickets t JOIN users u ON u.id=t.reporter
@@ -221,7 +229,7 @@ export function canView(user, ticket) {
 export function getUser(db, id) {
   return db.prepare(`SELECT u.*, w.name AS worker_name, w.kind AS worker_kind
     FROM users u LEFT JOIN workers w ON w.id = u.worker_id
-    WHERE u.id = ?`).get(id || '');
+    WHERE u.id = ? AND u.role IN ('Resident','Head caretaker','Caretaker')`).get(id || '');
 }
 
 function fetchTicket(db, userId, id) {
@@ -233,7 +241,6 @@ function fetchTicket(db, userId, id) {
 // R09: opening a ticket by reference. A ticket the user may not see gets the same
 // answer as a reference that does not exist, so its existence is not revealed.
 export function openTicket(db, user, id) {
-  if (user.role === 'Management') return { status: 403, error: 'Management sees aggregate counts only.' };
   const ticket = fetchTicket(db, user.id, id);
   if (!ticket || !canView(user, ticket)) return { status: 404, error: 'Ticket not found.' };
   return { status: 200, ticket };
@@ -359,40 +366,51 @@ export function confirmRepair(db, user, id, input) {
   }
 }
 
-// F5 — R13–R15: aggregate report, with UTC calendar-date boundaries.
-export function maintenanceReport(db, user, from, to) {
-  if (user.role !== 'Management') return { status: 403, error: 'Only management can view maintenance reports.' };
+// Existing databases gain visit-scoped consent without granting entry on any ticket.
+function addAccessSupport(db) {
+  const columns = db.prepare('PRAGMA table_info(tickets)').all().map(c => c.name);
+  if (!columns.includes('access_choice')) {
+    db.exec("ALTER TABLE tickets ADD COLUMN access_choice TEXT NOT NULL DEFAULT 'Only when I am present' CHECK(access_choice IN ('Only when I am present','Staff may enter if I am out'))");
+  }
+  if (!columns.includes('access_note')) db.exec('ALTER TABLE tickets ADD COLUMN access_note TEXT');
+  if (!columns.includes('visit_revision')) db.exec('ALTER TABLE tickets ADD COLUMN visit_revision INTEGER NOT NULL DEFAULT 0');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS visit_attempts (
+      id INTEGER PRIMARY KEY, ticket INTEGER NOT NULL REFERENCES tickets(id),
+      assignee TEXT NOT NULL, visit_start TEXT NOT NULL, visit_end TEXT NOT NULL,
+      outcome TEXT NOT NULL CHECK(outcome = 'No access'),
+      recorded_at TEXT NOT NULL, recorded_by TEXT NOT NULL REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS visit_attempts_ticket ON visit_attempts(ticket);
+    CREATE TRIGGER IF NOT EXISTS reset_visit_access AFTER UPDATE OF assignee, visit_start, visit_end ON tickets
+    WHEN OLD.assignee IS NOT NEW.assignee OR OLD.visit_start IS NOT NEW.visit_start OR OLD.visit_end IS NOT NEW.visit_end
+    BEGIN
+      UPDATE tickets SET access_choice='Only when I am present', visit_revision=visit_revision+1 WHERE id=NEW.id;
+    END;
+  `);
+}
 
-  const dateParts = value => {
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-    const [year, month, day] = value.split('-').map(Number);
-    const date = new Date(Date.UTC(year, month - 1, day));
-    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-    return { year, month, day };
-  };
-  const startParts = dateParts(from);
-  const endParts = dateParts(to);
-  if (!startParts || !endParts) return { status: 400, error: 'Enter valid start and end dates.' };
-
-  const start = new Date(Date.UTC(startParts.year, startParts.month - 1, startParts.day));
-  const end = new Date(Date.UTC(endParts.year, endParts.month - 1, endParts.day));
-  if (end < start) return { status: 400, error: 'The end date cannot be earlier than the start date.' };
-
-  end.setUTCDate(end.getUTCDate() + 1);
-  const row = db.prepare(`
-    SELECT COUNT(DISTINCT id) AS count,
-      AVG((unixepoch(closed_at, 'subsec') - unixepoch(submitted_at, 'subsec')) / 3600.0) AS averageHours
-    FROM tickets
-    WHERE status = 'Closed'
-      AND closed_at >= ?
-      AND closed_at < ?
-  `).get(start.toISOString(), end.toISOString());
-
-  return {
-    status: 200,
-    from,
-    to,
-    count: Number(row.count),
-    averageHours: row.count === 0 ? null : Number(row.averageHours)
-  };
+export function setAccess(db, user, id, input) {
+  const current = openTicket(db, user, id);
+  if (current.status !== 200) return current;
+  const ticket = current.ticket;
+  if (user.role !== 'Resident' || ticket.reporter !== user.id) {
+    return { status: 403, error: 'Only the reporting resident may change room access.' };
+  }
+  if (ticket.shared || !['Received', 'Scheduled', 'In progress'].includes(ticket.status)) {
+    return { status: 409, error: 'Room access can only be edited on an active private-room request.' };
+  }
+  const { choice, note = '', visitRevision } = input ?? {};
+  if (!['Only when I am present', 'Staff may enter if I am out'].includes(choice) ||
+      typeof note !== 'string' || note.length > 200 || !Number.isSafeInteger(visitRevision)) {
+    return { status: 400, error: 'Select a room-access choice and enter at most 200 characters.' };
+  }
+  if (choice === 'Staff may enter if I am out' && !(ticket.assignee && ticket.visit_start && ticket.visit_end)) {
+    return { status: 409, error: 'Review a scheduled visit before allowing entry while you are out.' };
+  }
+  const result = db.prepare(`UPDATE tickets SET access_choice=?, access_note=?
+    WHERE id=? AND visit_revision=? AND status IN ('Received','Scheduled','In progress')`)
+    .run(choice, note.trim() || null, id, visitRevision);
+  if (!result.changes) return { status: 409, error: 'The visit has changed. Review it before saving your choice.' };
+  return { status: 200, choice };
 }
