@@ -301,7 +301,11 @@ A resident can tell staff whether they may enter a private room during an agreed
 
 ##### R17 — View room-access details as authorized staff
 
-Member 2 — requirement, case source and prototype check pending.
+[new] R17 (FR, F6): For a private-room request, FixMyRoom shall show the head caretaker and its currently assigned caretaker the resident’s current room-access choice and optional note as read-only information.
+
+**Case source.** FixMyRoom case p. 3, room entry when residents are absent and resident personal data. The team limits staff visibility to those already authorized for the ticket.
+
+**Prototype check.** As Mira save a note on FMR-0110. Open it as Jonas and Ines and verify both see the same choice and note without a Save control. Reassign it to a contractor and verify Jonas can no longer open it.
 
 ##### R18 — Record a missed visit and return the ticket to the queue
 

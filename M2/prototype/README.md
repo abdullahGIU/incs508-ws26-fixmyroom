@@ -63,6 +63,10 @@ Run the automated F4 suite from the repository root:
 node --test M2/prototype/test/closure.test.mjs
 ```
 
+## Demonstrate R17 — Staff access summary
+
+As Mira, save a room-access note on FMR-0110. As Jonas, open it under Assigned to me. As Ines, open it under Open. Each sees Room access with the saved choice and note, with no edit controls. Reassign the ticket away from Jonas and verify his lookup now returns Ticket not found.
+
 ## Technology and storage
 
 - **Interface:** HTML, CSS, and browser JavaScript in `web/`. The request list and detail panel stack on small screens.

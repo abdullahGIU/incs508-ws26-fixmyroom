@@ -146,6 +146,12 @@ function showDetail(t) {
     grid.append(group);
   }
   panel.append(head,element('h2',t.title),element('p',t.description,'description'),grid);
+  if (!t.shared && (data.user.role === 'Head caretaker' || data.user.role === 'Caretaker')) {
+    const access = element('section', undefined, 'staff access');
+    access.append(element('h3', 'Room access'), element('p', t.access_choice),
+      element('p', t.access_note || 'No access note.'));
+    panel.append(access);
+  }
   const done = async message => {
     selected = t.id;
     const confirmation = byId('confirmation');
