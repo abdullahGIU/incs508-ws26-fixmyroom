@@ -63,3 +63,9 @@ OpenAI Codex added a persistent confirmation round and a regression check for st
 - OpenAI Codex supplied earlier feature and requirement drafts, including Section 4.1 and the F4 and F5 handoff text. The team’s commits and subsequent edits are recorded in Git history. During finalization Codex integrated the agreed F5 wording, edited the shared SRS sections and appendices, and repaired formatting in Section 4.2.
 - Codex combined the F4 and F5 changes, retained both server routes, refined the reporting tests and demo guide, and checked the final reporting calculations and role changes.
 - All five Node tests passed. A Chrome walkthrough at 390 pixels covered report submission, persistence across restart, following, queue priority, scheduling, tracking, private-ticket lookup, returning and closing the same repair, and management reports for populated and empty periods.
+
+## Milestone 2 — R17 staff room-access view (December 5–9, 2026)
+
+- Salma Hashem (Member 2) submitted the R17 prototype in PR #15. Abdullah Sherif used OpenAI Codex to prepare the prototype handoff and review the implementation.
+- Codex supplied the read-only room-access panel for authorized staff, the demonstration steps, and a regression test covering staff visibility, denied edits, and loss of access after reassignment.
+- During review, a Chrome walkthrough confirmed that the head caretaker and assigned caretaker could read the saved choice and note. After reassignment, the former caretaker received a 404. All seven prototype tests passed on the merged Itr2 branch on December 9.
