@@ -317,7 +317,11 @@ Member 4 — requirement, case source and prototype check pending.
 
 ##### R20 — Erase the access note when the ticket closes
 
-Member 5 — requirement, case source and prototype check pending.
+[new] R20 (C, F6): When a private-room request becomes Closed, FixMyRoom shall erase its access note so that no user can retrieve it afterward.
+
+**Case source.** FixMyRoom case p. 3, resident personal data. The team’s retention rule ends when the reporter confirms the repair as Fixed.
+
+**Prototype check.** Save a note on a private ticket. Return the first repair as Still broken and check the note remains. On the next repair choose Fixed. Verify the note is absent from the closure response, ticket details and workspace after restart.
 
 ## 5. Other Nonfunctional Requirements
 
