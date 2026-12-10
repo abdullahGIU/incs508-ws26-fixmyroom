@@ -355,8 +355,9 @@ export function confirmRepair(db, user, id, input) {
       return { status: 409, error: 'Refresh the page and review the current repair attempt before answering.' };
     }
     const fixed = outcome === 'Fixed';
-    db.prepare('UPDATE tickets SET status = ?, closed_at = ? WHERE id = ?')
-      .run(fixed ? 'Closed' : 'In progress', fixed ? new Date().toISOString() : null, id);
+    db.prepare(`UPDATE tickets SET status = ?, closed_at = ?,
+      access_note = CASE WHEN shared=0 AND ?=1 THEN NULL ELSE access_note END WHERE id=?`)
+      .run(fixed ? 'Closed' : 'In progress', fixed ? new Date().toISOString() : null, Number(fixed), id);
     const saved = fetchTicket(db, user.id, id);
     db.exec('COMMIT');
     return { status: 200, ticketStatus: saved.status, closedAt: saved.closed_at, ticket: saved };
@@ -375,6 +376,7 @@ function addAccessSupport(db) {
   if (!columns.includes('access_note')) db.exec('ALTER TABLE tickets ADD COLUMN access_note TEXT');
   if (!columns.includes('visit_revision')) db.exec('ALTER TABLE tickets ADD COLUMN visit_revision INTEGER NOT NULL DEFAULT 0');
   db.exec(`
+    UPDATE tickets SET access_note=NULL WHERE shared=0 AND status='Closed' AND access_note IS NOT NULL;
     CREATE TABLE IF NOT EXISTS visit_attempts (
       id INTEGER PRIMARY KEY, ticket INTEGER NOT NULL REFERENCES tickets(id),
       assignee TEXT NOT NULL, visit_start TEXT NOT NULL, visit_end TEXT NOT NULL,

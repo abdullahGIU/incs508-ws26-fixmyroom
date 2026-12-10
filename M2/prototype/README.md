@@ -74,6 +74,10 @@ As Mira, save a room-access note on FMR-0110. As Jonas, open it under Assigned t
 - **Database:** `store.mjs` creates `data/fixmyroom.sqlite` on first launch and seeds fictional users and tickets. The SQLite file is local to the running server. Two tabs connected to the same server share records. Separate student checkouts start with separate databases. Git ignores the generated data directory. For an isolated demo, set `FIXMYROOM_DB` to a new database file path.
 - **Shared records:** `users` stores demo identities and roles, `tickets` stores the repair and timestamps, and `followers` links residents to existing ticket IDs. The displayed reference is derived from the ticket ID. Timestamps are persisted as UTC ISO strings.
 
+## Demonstrate R20 — Erase notes at closure
+
+On a fresh demo database, save a note on FMR-0110 as Mira. Start work as Ines and finish it as Jonas. Choose Still broken as Mira and verify the note remains. Have Jonas finish again and choose Fixed as Mira. Reload the same ticket and verify its access note is empty, including after restarting on the same database. The automated erasure test checks the persisted field and both read interfaces.
+
 ## Team integration
 
 The five features share the same ticket ID, role checks and SQLite database. A change of worker or visit window resets the resident’s entry preference.
@@ -105,4 +109,4 @@ The interface supplies the selected demo identity in the `X-Demo-User` header. K
 
 From the repository root run `node --test M2/prototype/test/access.test.mjs M2/prototype/test/closure.test.mjs`.
 
-**Integration for R17–R20.** Private tickets expose `access_choice`, `access_note` and `visit_revision` to existing authorized ticket readers. The reporter updates them through `PUT /api/tickets/:id/access` with `{choice, note, visitRevision}`. The database resets the choice and increments the revision when the assignee or either end of the visit changes. The note belongs to the ticket. The `visit_attempts` table is ready for missed visits with ticket ID, previous assignee and window, outcome (`No access`), UTC recording time and recorder user ID. Member 3 should write the attempt and clear the assignment/window in one transaction. Member 5 owns erasing the note at closure.
+**Integration for R17–R20.** Private tickets expose `access_choice`, `access_note` and `visit_revision` to existing authorized ticket readers. The reporter updates them through `PUT /api/tickets/:id/access` with `{choice, note, visitRevision}`. The database resets the choice and increments the revision when the assignee or either end of the visit changes. The note belongs to the ticket. The `visit_attempts` table is ready for missed visits with ticket ID, previous assignee and window, outcome (`No access`), UTC recording time and recorder user ID. Member 3 should write the attempt and clear the assignment/window in one transaction. Confirming Fixed clears the private ticket’s access note.
