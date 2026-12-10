@@ -309,7 +309,11 @@ A resident can tell staff whether they may enter a private room during an agreed
 
 ##### R18 — Record a missed visit and return the ticket to the queue
 
-Member 3 — requirement, case source and prototype check pending.
+[new] R18 (FR, F6): Once a scheduled private-room visit has started, FixMyRoom shall let the assigned caretaker, or the head caretaker for a contractor visit, record No access. It shall save the assignee, visit window, recording time and recorder, clear the current booking, and return the same ticket to Received in the work queue.
+
+**Case source.** FixMyRoom case pp. 1–3, lost or delayed requests, BG1 and BG2, and the question about room entry during a resident’s absence. Requeuing the same ticket is a team decision.
+
+**Prototype check.** Use a fresh database. As Jonas record No access on FMR-0110. As Ines verify the same reference is unassigned, Received and back in the queue with its original urgency and age. A repeat from Jonas returns 404. A future visit or stale booking cannot record an attempt.
 
 ##### R19 — View missed-visit history
 
@@ -365,6 +369,7 @@ Section 4 contains the active requirements and retains deleted statements for co
 | --- | --- | --- |
 | New report | Resident submits a valid fault report (R01). | Received |
 | Received | Head caretaker assigns a worker and visit window (R06). | Scheduled |
+| Scheduled | Responsible staff record No access after the private-room visit window begins (R18). | Received |
 | Scheduled | Head caretaker records the start of work (R07). | In progress |
 | In progress | Assigned caretaker records completion, or head caretaker records contractor completion (R10). | Awaiting confirmation |
 | Awaiting confirmation | Original reporter selects **Still broken** (R12). | In progress |

@@ -35,6 +35,10 @@ Switch the demo user to **Ines Roth · Head caretaker**. The **Work queue** show
 
 Note: the F2 branch seeds one more request (**FMR-0106**). If you already have a `data/` database from an earlier branch, delete the `data/` folder or set `FIXMYROOM_DB` to a new file to see it. The new `workers` table is added automatically to an existing database. The F3 columns `started_at` and `started_by` are also added to an existing database on start-up.
 
+## Demonstrate R18 — Missed visit
+
+On a fresh demo database open FMR-0110 as Jonas and choose Record No access. Confirm the action. Switch to Ines and find the same ticket under Work queue with status Received, its priority intact and no assignee. Jonas can no longer open it. The head caretaker records missed contractor visits.
+
 ## Demonstrate F3 — Track repair progress
 
 Uses the starter's demo users: **Leon** reported **FMR-0101**, and **Mira** follows it after choosing **Follow request** in *Try the shared starter*.

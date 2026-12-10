@@ -110,6 +110,45 @@ export function workspace(db, user) {
   return { user, tickets, buildings, queue, workers };
 }
 
+export function recordNoAccess(db, user, id, input) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = recordAttempt();
+    db.exec(result.status === 200 ? 'COMMIT' : 'ROLLBACK');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+
+  function recordAttempt() {
+    const current = openTicket(db, user, id);
+    if (current.status !== 200) return current;
+    const ticket = current.ticket;
+    const isHead = user.role === 'Head caretaker';
+    if (!isHead && user.role !== 'Caretaker') return { status: 403, error: 'Staff access required.' };
+    if (ticket.shared || ticket.status !== 'Scheduled' || input?.visitRevision !== ticket.visit_revision) {
+      return { status: 409, error: 'Review the current scheduled private-room visit.' };
+    }
+    const worker = db.prepare('SELECT id, kind FROM workers WHERE name=?').get(ticket.assignee);
+    if (!worker || !(worker.kind === 'Caretaker' && worker.id === user.worker_id ||
+                     worker.kind === 'Contractor' && isHead)) {
+      return { status: 403, error: 'Only the responsible staff member can record this attempt.' };
+    }
+    const now = new Date();
+    if (!ticket.visit_start || !ticket.visit_end || Date.parse(ticket.visit_start) > now.getTime()) {
+      return { status: 409, error: 'The visit has not started yet.' };
+    }
+    db.prepare(`INSERT INTO visit_attempts
+      (ticket, assignee, visit_start, visit_end, outcome, recorded_at, recorded_by)
+      VALUES (?, ?, ?, ?, 'No access', ?, ?)`)
+      .run(id, ticket.assignee, ticket.visit_start, ticket.visit_end, now.toISOString(), user.id);
+    db.prepare(`UPDATE tickets SET status='Received', assignee=NULL, visit_start=NULL, visit_end=NULL
+      WHERE id=?`).run(id);
+    return { status: 200, ticketStatus: 'Received' };
+  }
+}
+
 export function submitReport(db, user, input) {
   if (user.role !== 'Resident') return { status: 403, error: 'Only residents can report a fault.' };
   const { building, shared, submission } = input ?? {};
