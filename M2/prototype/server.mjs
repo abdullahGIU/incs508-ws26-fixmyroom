@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   openStore, getUser, workspace, followTicket, submitReport,
-  setPriority, scheduleRepair, startWork, openTicket, finishWork, confirmRepair, setAccess
+  setPriority, scheduleRepair, startWork, openTicket, finishWork, confirmRepair, setAccess, recordNoAccess
 } from './store.mjs';
 
 const defaultDatabase = process.env.FIXMYROOM_DB || fileURLToPath(new URL('./data/fixmyroom.sqlite', import.meta.url));
@@ -75,6 +75,13 @@ export function createFixMyRoomServer(database = defaultDatabase) {
       const user = getUser(db, req.headers['x-demo-user']);
       if (!user) return json(res, 403, { error: 'Choose a demo user.' });
       if (path === '/api/workspace' && req.method === 'GET') return json(res, 200, workspace(db, user));
+      const missed = path.match(/^\/api\/tickets\/(\d+)\/no-access$/);
+      if (missed && req.method === 'PUT') {
+        const input = await readJson(req, res);
+        if (input === undefined) return;
+        const { status, ...result } = recordNoAccess(db, user, Number(missed[1]), input);
+        return json(res, status, result);
+      }
       const access = path.match(/^\/api\/tickets\/(\d+)\/access$/);
       if (access && req.method === 'PUT') {
         const input = await readJson(req, res);

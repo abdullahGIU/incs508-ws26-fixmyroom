@@ -172,6 +172,24 @@ function showDetail(t) {
     if (completion) panel.append(completion);
     panel.append(staffControls({ ticket: t, workers: data.workers, api, reference, done }));
   }
+  const contractor = data.workers?.some(w => w.name === t.assignee && w.kind === 'Contractor');
+  const responsible = (data.user.role === 'Caretaker' || data.user.role === 'Head caretaker') &&
+    (t.assignee === data.user.name || (data.user.role === 'Head caretaker' && contractor));
+  if (responsible && !t.shared && t.status === 'Scheduled') {
+    const missed = button('Record No access', 'action', async () => {
+      if (!window.confirm('Return this ticket to the work queue as a missed visit?')) return;
+      missed.disabled = true;
+      try {
+        await api('tickets/' + t.id + '/no-access', 'PUT', { visitRevision: t.visit_revision });
+        if (missed.isConnected) await done(reference(t) + ' returned to the work queue.');
+      } catch (error) {
+        if (missed.isConnected) await onConflict(error.message);
+      } finally {
+        missed.disabled = false;
+      }
+    });
+    panel.append(missed);
+  }
   if (data.user.role === 'Caretaker') {
     const completion = finishWorkControl({ ticket: t, user: data.user, api, reference, done, onConflict });
     if (completion) panel.append(completion);
