@@ -317,7 +317,11 @@ A resident can tell staff whether they may enter a private room during an agreed
 
 ##### R19 — View missed-visit history
 
-Member 4 — requirement, case source and prototype check pending.
+[new] R19 (FR, F6): For a request with a recorded No-access attempt, FixMyRoom shall show the reporting resident and the head caretaker each missed visit’s scheduled window and recording time, most recent attempt first.
+
+**Case source.** FixMyRoom case p. 1, residents lack updates, and p. 2, BG3. The team uses the original ticket to show why a scheduled repair has returned to the queue.
+
+**Prototype check.** Record two missed visits on the same ticket, rescheduling between them. Reopen it as its reporter and as the head caretaker. Check the two windows and recording times are newest first and still present after restarting the server.
 
 ##### R20 — Erase the access note when the ticket closes
 

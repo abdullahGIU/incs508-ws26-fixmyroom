@@ -200,6 +200,16 @@ function showDetail(t) {
     const confirmationControl = residentConfirmControl({ ticket: t, user: data.user, api, reference, done, onConflict });
     if (confirmationControl) panel.append(confirmationControl);
   }
+  if (t.visit_attempts?.length) {
+    const section = element('section', undefined, 'staff');
+    const list = element('ol');
+    for (const attempt of t.visit_attempts) {
+      const windowText = dateText(attempt.visit_start) + ' – ' + dateText(attempt.visit_end);
+      list.append(element('li', windowText + ' · Recorded ' + dateText(attempt.recorded_at)));
+    }
+    section.append(element('h3', 'Missed visits'), list);
+    panel.append(section);
+  }
   if (data.user.role === 'Resident' && t.shared && t.reporter !== data.user.id && (t.following || t.status !== 'Closed')) {
     const follow = button(t.following?'Unfollow request':'Follow request','action',async () => {
       follow.disabled = true;
