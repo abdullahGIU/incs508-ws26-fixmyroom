@@ -4,9 +4,9 @@
 **Semester:** Winter 2026  
 **Milestone:** 2\
 **Prepared by:** Team AMOSA  
-**Version:** 2.0 (working draft)
+**Version:** 2.0
 
-**Date:** 4 December 2026
+**Date:** 12 December 2026
 
 ## Table of Contents
 
@@ -27,6 +27,7 @@
 | Abdullah Sherif | 22 November 2026 | Created the shared SRS outline. | 0.1 |
 | Team AMOSA | 1 December 2026 | Integrated five features and completed the shared sections and verification references. | 1.0 |
 | Team AMOSA | 4 December 2026 | Retired F5 and opened F6 with the resident access preference. | 2.0 draft |
+| Team AMOSA | 12 December 2026 | Finalized F6 (R16–R20), including missed-visit history and access-note deletion at closure. | 2.0 |
 
 ## 1. Introduction
 
