@@ -47,6 +47,14 @@ Uses the starter's demo users: **Leon** reported **FMR-0101**, and **Mira** foll
 2. **R08 (status for reporter and followers):** Switch to **Leon**, choose **Reported by me** and select **FMR-0101**. It shows *In progress*, a *Work started* time in the list, and *Work started … · recorded by Ines Roth* in the details. Switch to **Mira** and choose **Following** to see the same status.
 3. **R09 (private-room privacy):** As **Mira**, choose **Following**, enter **FMR-0102** (her own private ticket) and press **Enter**. It opens under **All visible**. Now enter **FMR-0104** (Leon's private ticket) and press **Enter**. The server answers *Ticket not found*. Try **FMR-9999** to see the same message for an unknown reference. Switch to **Leon** and open **FMR-0104** to confirm the reporting resident can see it. Ines can open both tickets.
 
+## Demonstrate R19 — Missed-visit history
+
+1. After the R18 walkthrough, open **FMR-0110** as Mira and as Ines. Under **Missed visits**, check the original visit window and the time Jonas recorded the attempt.
+2. As Ines, schedule the same ticket with Jonas again. Once the new window starts, record **No access** as Jonas.
+3. Restart the server using the same database. Reopen the ticket as Mira and Ines and verify that both visits appear, newest first.
+
+For a quick check without waiting for a second appointment, run `node --test M2/prototype/test/visit-history.test.mjs` from the repository root.
+
 ## Demonstrate F4 — Repair confirmation and closure
 
 Start from the repository root with a temporary SQLite database so you can also verify persistence across a restart:
@@ -113,4 +121,4 @@ The interface supplies the selected demo identity in the `X-Demo-User` header. K
 
 From the repository root run `node --test M2/prototype/test/access.test.mjs M2/prototype/test/closure.test.mjs`.
 
-**Integration for R17–R20.** Private tickets expose `access_choice`, `access_note` and `visit_revision` to existing authorized ticket readers. The reporter updates them through `PUT /api/tickets/:id/access` with `{choice, note, visitRevision}`. The database resets the choice and increments the revision when the assignee or either end of the visit changes. The note belongs to the ticket. The `visit_attempts` table is ready for missed visits with ticket ID, previous assignee and window, outcome (`No access`), UTC recording time and recorder user ID. Member 3 should write the attempt and clear the assignment/window in one transaction. Confirming Fixed clears the private ticket’s access note.
+**Integration for R17–R20.** Private tickets expose `access_choice`, `access_note` and `visit_revision` to authorized ticket readers. The reporter updates the preference and note through `PUT /api/tickets/:id/access` with `{choice, note, visitRevision}`. A change of worker or visit window resets the choice and increments the revision. Recording **No access** saves the attempt and clears the booking in one transaction. The workspace and ticket APIs return the visit windows and recording times in `visit_attempts` only to the reporter and head caretaker. Confirming **Fixed** clears the private ticket’s access note.

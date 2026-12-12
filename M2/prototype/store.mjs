@@ -103,6 +103,7 @@ export function workspace(db, user) {
     EXISTS(SELECT 1 FROM followers f WHERE f.ticket=t.id AND f.user=?) AS following
     FROM tickets t JOIN users u ON u.id=t.reporter
     ORDER BY t.submitted_at DESC`).all(user.id).filter(t => canView(user, t));
+  attachVisitHistory(db, user, tickets);
   if (user.role !== 'Head caretaker') return { user, tickets, buildings };
   const queue = db.prepare(`SELECT id FROM tickets WHERE assignee IS NULL AND status <> 'Closed'
     ORDER BY CASE priority WHEN 'Urgent' THEN 0 ELSE 1 END, submitted_at ASC, id ASC`).all().map(row => row.id);
@@ -277,11 +278,23 @@ function fetchTicket(db, userId, id) {
     FROM tickets t JOIN users u ON u.id=t.reporter WHERE t.id=?`).get(userId, id);
 }
 
-// R09: opening a ticket by reference. A ticket the user may not see gets the same
-// answer as a reference that does not exist, so its existence is not revealed.
+function attachVisitHistory(db, user, tickets) {
+  if (user.role !== 'Head caretaker' && user.role !== 'Resident') return;
+  const history = db.prepare(`SELECT visit_start, visit_end, recorded_at
+    FROM visit_attempts WHERE ticket=? AND outcome='No access'
+    ORDER BY recorded_at DESC, id DESC`);
+  for (const ticket of tickets) {
+    if (!ticket.shared && (user.role === 'Head caretaker' || ticket.reporter === user.id)) {
+      ticket.visit_attempts = history.all(ticket.id);
+    }
+  }
+}
+
+// R09: hide the existence of a private ticket from unauthorized users.
 export function openTicket(db, user, id) {
   const ticket = fetchTicket(db, user.id, id);
   if (!ticket || !canView(user, ticket)) return { status: 404, error: 'Ticket not found.' };
+  attachVisitHistory(db, user, [ticket]);
   return { status: 200, ticket };
 }
 
